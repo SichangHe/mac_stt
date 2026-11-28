@@ -70,11 +70,11 @@ o.writeframes(frames); o.close()
 PY
 rm "$out/ami-full.wav"
 limit 1500 "$bin" transcribe "$out/ami.wav" --diarize --no-clipboard >"$out/ami-file.txt" 2>"$out/ami-file.err" || note "diarize file run failed"
-n=$(sed -n 's/^\[[^]]*\] \([^:]*\):.*/\1/p' "$out/ami-file.txt" | sed '/^unknown$/d' | sort -u | wc -l | tr -d ' ')
+n=$(sed -n 's/^\(Speaker [0-9]*\):.*/\1/p' "$out/ami-file.txt" | sed '/^unknown$/d' | sort -u | wc -l | tr -d ' ')
 note "diarization (file): $n distinct speakers"
 head -8 "$out/ami-file.txt" | tee -a "$out/summary.txt"
 limit 1500 "$bin" record --input "$out/ami.wav" --diarize --no-clipboard >"$out/ami-stream.txt" 2>"$out/ami-stream.err" || note "diarize stream run failed"
-n=$(sed -n 's/^\[[^]]*\] \([^:]*\):.*/\1/p' "$out/ami-stream.txt" | sed '/^unknown$/d' | sort -u | wc -l | tr -d ' ')
+n=$(sed -n 's/^\(Speaker [0-9]*\):.*/\1/p' "$out/ami-stream.txt" | sed '/^unknown$/d' | sort -u | wc -l | tr -d ' ')
 note "diarization (streaming): $n distinct speakers"
 head -8 "$out/ami-stream.txt" | tee -a "$out/summary.txt"
 tr '\r' '\n' <"$out/ami-stream.err" | sed 's/\x1b\[2K//' | grep -a -v 'speech_seconds\|^$\|streaming input\|trace:' | sort -u >"$out/ami-partials.txt"

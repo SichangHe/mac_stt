@@ -40,16 +40,22 @@ public struct TranscriptDocument: Equatable, Sendable {
         self.processingSeconds = processingSeconds
     }
 
+    /// 🧑 "don't put garbage into normal transcription": no timestamps. One speaker gives plain text;
+    /// several give one `Speaker N: text` line per turn.
     public var rendered: String {
-        guard !lines.isEmpty else { return text }
-        return lines.map { line in
-            "[\(Self.timestamp(line.startSeconds))–\(Self.timestamp(line.endSeconds))] \(line.speaker): \(line.text)"
-        }.joined(separator: "\n")
-    }
-
-    private static func timestamp(_ seconds: Double) -> String {
-        let centiseconds = max(0, Int((seconds * 100).rounded()))
-        return String(format: "%02d:%02d.%02d", centiseconds / 6000, (centiseconds / 100) % 60, centiseconds % 100)
+        let speakers = Set(lines.map(\.speaker).filter { $0 != "unknown" && !$0.isEmpty })
+        guard speakers.count > 1 else { return lines.isEmpty ? text : lines.map(\.text).joined(separator: " ") }
+        var turns: [(String, String)] = []
+        for line in lines where !line.text.isEmpty {
+            // An unlabeled stretch stays with the turn before it.
+            let speaker = line.speaker == "unknown" ? (turns.last?.0 ?? line.speaker) : line.speaker
+            if let last = turns.last, last.0 == speaker {
+                turns[turns.count - 1].1 += " " + line.text
+            } else {
+                turns.append((speaker, line.text))
+            }
+        }
+        return turns.map { "\(TranscriptLog.displayName($0.0)): \($0.1)" }.joined(separator: "\n")
     }
 }
 

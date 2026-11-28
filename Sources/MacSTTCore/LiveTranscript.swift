@@ -196,7 +196,7 @@ final class LiveView: @unchecked Sendable {
         }
     }
 
-    private static let dim = "\u{1B}[2m", bold = "\u{1B}[1m", reset = "\u{1B}[0m"
+    private static let dim = "\u{1B}[2m", italic = "\u{1B}[3m", bold = "\u{1B}[1m", reset = "\u{1B}[0m"
     private static let colors = ["\u{1B}[34m", "\u{1B}[33m", "\u{1B}[32m", "\u{1B}[35m", "\u{1B}[36m", "\u{1B}[31m"]
 
     private func color(_ speaker: String) -> String {
@@ -236,12 +236,13 @@ final class LiveView: @unchecked Sendable {
                     markerShown = true
                 }
                 let name = turn.speaker.isEmpty ? "" : TranscriptLog.displayName(turn.speaker) + ": "
-                let body = (turn.copied ? Self.dim : "") + turn.text
+                let body = turn.text
                 lines.append((color(turn.speaker) + Self.bold + name + Self.reset + body + Self.reset, name.count + turn.text.count))
             }
-            if let tail = take.tail { plain(tail.isEmpty ? "listening…" : tail, Self.dim) }
+            // Unfinished words: italic, normal color.
+            if let tail = take.tail { plain(tail.isEmpty ? "listening…" : tail, Self.italic) }
         }
-        if lines.isEmpty { plain("waiting for speech…", Self.dim) }
+        if lines.isEmpty { plain("waiting for speech…", Self.italic) }
         if !markerShown, let lastCopy {
             plain("=== last copy at \(clock.string(from: lastCopy)); new text below ===", Self.bold)
         }
@@ -258,7 +259,7 @@ final class LiveView: @unchecked Sendable {
         var frame = "\u{1B}[H\u{1B}[2J"
         frame += shown.map(\.styled).joined(separator: "\r\n")
         let help = "(Hit <space> to \(locked { recording } ? "pause" : "resume"), c to copy from last copy, a to copy all the transcript, q to quit)"
-        frame += "\u{1B}[\(rows - 1);1H\u{1B}[2K" + Self.dim + String(status.prefix(columns)) + Self.reset
+        frame += "\u{1B}[\(rows - 1);1H\u{1B}[2K" + String(status.prefix(columns)) + Self.reset
         frame += "\u{1B}[\(rows);1H\u{1B}[2K" + Self.bold + String(help.prefix(columns)) + Self.reset
         write(frame)
     }

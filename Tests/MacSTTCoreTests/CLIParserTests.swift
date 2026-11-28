@@ -7,7 +7,7 @@ final class CLIParserTests: XCTestCase {
         guard case .transcribe(let options) = command else { return XCTFail("wrong command") }
         XCTAssertTrue(options.output.copyToClipboard)
         XCTAssertEqual(options.compute, .ane)
-        XCTAssertFalse(options.diarize)
+        XCTAssertTrue(options.diarize)
     }
 
     func testOptOutDiarizationAndComputeAreParsed() throws {
@@ -44,5 +44,12 @@ final class CLIParserTests: XCTestCase {
         XCTAssertThrowsError(try CLIParser.parse(["record", "--input"])) { error in
             XCTAssertEqual(error as? CLIError, .missingValue("--input"))
         }
+    }
+
+    func testNoDiarizeTurnsSpeakersOff() throws {
+        guard case .transcribe(let options) = try CLIParser.parse(["transcribe", "a.wav", "--no-diarize"]) else {
+            return XCTFail("wrong command")
+        }
+        XCTAssertFalse(options.diarize)
     }
 }

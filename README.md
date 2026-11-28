@@ -22,7 +22,7 @@ Other commands:
 mac-stt record                 # one take in this terminal; Control-C finishes; partials on stderr
 mac-stt record --input a.wav   # same pipeline fed from a file at real-time pace
 mac-stt transcribe a.m4a b.wav # files, concurrently
-mac-stt serve --diarize --no-clipboard   # server options: speaker labels, keep clipboard untouched
+mac-stt serve --no-clipboard            # server option: keep clipboard untouched
 mac-stt status | stop | quit                # quit exits the server; it also exits by itself after 10 min idle
 ```
 
@@ -30,7 +30,7 @@ Live transcript: `mac-stt transcribe` with no files shows the microphone's trans
 
 One copy of the models: `toggle`, `record`, and `transcribe` all run inside the one background `mac-stt serve`, which starts on demand. A command asking for a different `--model` or `--compute` than the running server fails with a message; `mac-stt quit` first.
 
-Common options: `--diarize` (speaker labels), `--no-clipboard`, `-o FILE`, `--language en` (default: detect), `--model 1.7b|0.6b`.
+Common options: `--no-diarize` (no speaker labels; they are on by default), `--no-clipboard`, `-o FILE`, `--language en` (default: detect), `--model 1.7b|0.6b`.
 
 ## how it works
 
@@ -39,7 +39,7 @@ Common options: `--diarize` (speaker labels), `--no-clipboard`, `-o FILE`, `--la
 - Streaming: the session cuts audio into segments at a pause (after 8 s) or at the quietest point before 30 s, and transcribes each segment in the background while you keep talking. When you stop, only the last segment remains, so the wait after you stop does not grow with total speech length.
 - Partial text appears about every 1.5 s from the current unfinished segment.
 - A new take can start while the previous one is still being transcribed.
-- Speakers (`--diarize`): FluidAudio's diarizer runs in 10 s chunks during recording. A segment with one speaker is labeled directly; a segment with a speaker change is re-transcribed per speaker turn.
+- Speakers (on by default; `--no-diarize` turns them off): FluidAudio's diarizer runs in 10 s chunks during recording. A segment with one speaker is labeled directly; a segment with a speaker change is re-transcribed per speaker turn.
 - Compute: the audio encoder is configured for CPU and Neural Engine, the int8 decoder for CPU and GPU (Core ML state holds the KV cache). This is a configuration. Neural Engine and GPU placement were not observed; see [docs/evidence.md](docs/evidence.md).
 
 ## requirements
@@ -48,7 +48,7 @@ Common options: `--diarize` (speaker labels), `--no-clipboard`, `-o FILE`, `--la
   - macOS 26 or newer: Core ML (`raymondchins/qwen3-asr-*-coreml`). On macOS 26.7 it loaded in seconds.
   - macOS 14 and 15: MLX on the GPU (`mlx-community/Qwen3-ASR-*-8bit`). Core ML's stateful decoder needs macOS 15, and on a hosted macOS 15.8 runner its first compile did not finish in 7 minutes.
   - macOS 14 is untested on real hardware: GitHub has no hosted macOS 14 Apple Silicon runners. The MLX path was tested on hosted macOS 15 runners, and the binary's minimum OS is 14.0.
-- About 3 GB of disk for models, stored in the standard Hugging Face hub cache so other apps can share them: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`, as `models--raymondchins--qwen3-asr-<size>-coreml/{blobs,snapshots/<commit>,refs}`. An existing copy of the pinned commit is reused; missing or mismatched files are fetched and SHA-256 checked. (FluidAudio's diarizer models, used only with `--diarize`, are stored by FluidAudio itself.)
+- About 3 GB of disk for models, stored in the standard Hugging Face hub cache so other apps can share them: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`, as `models--raymondchins--qwen3-asr-<size>-coreml/{blobs,snapshots/<commit>,refs}`. An existing copy of the pinned commit is reused; missing or mismatched files are fetched and SHA-256 checked. (FluidAudio's diarizer models, used only with speaker labels on, are stored by FluidAudio itself.)
 
 ## measured results
 
