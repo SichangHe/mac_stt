@@ -31,8 +31,8 @@ public struct ModelOptions: Equatable, Sendable {
     public var variant = Qwen3Variant.large
     public var language: String?
     public var compute = ComputePolicy.ane
-    // 🧑 "I don't understand why you have the flag. Just make it default."
-    public var diarize = true
+    // 🧑 "dilation should only be. Turned on when. Explicitly said so."
+    public var diarize = false
 }
 
 public struct TranscribeOptions: Equatable, Sendable {
@@ -123,12 +123,8 @@ public enum CLIParser {
             return .control(ControlVerb(rawValue: name)!)
         case "transcribe":
             let parsed = try parseShared(rest, allowsDiarization: true, allowsInput: false)
-            // No files: live transcript of the microphone in this terminal, with speakers.
-            if parsed.paths.isEmpty {
-                var model = parsed.model
-                model.diarize = true
-                return .live(model)
-            }
+            // No files: live transcript of the microphone in this terminal.
+            if parsed.paths.isEmpty { return .live(parsed.model) }
             return .transcribe(
                 TranscribeOptions(
                     paths: parsed.paths,
@@ -175,8 +171,6 @@ public enum CLIParser {
             switch argument {
             case "--diarize" where allowsDiarization:
                 model.diarize = true
-            case "--no-diarize" where allowsDiarization:
-                model.diarize = false
             case "--model":
                 index += 1
                 guard index < arguments.count else { throw CLIError.missingValue(argument) }
@@ -228,15 +222,15 @@ mac-stt — on-device Qwen3-ASR speech-to-text for Apple Silicon
 
 usage:
   mac-stt setup [--model 1.7b|0.6b]      download and verify models, warm the Neural Engine cache
-  mac-stt serve [--no-diarize] [--no-clipboard]   keep models warm and wait for toggle commands
+  mac-stt serve [--diarize] [--no-clipboard]   keep models warm and wait for toggle commands
   mac-stt toggle                        start recording; run again to stop, transcribe, and copy
   mac-stt start | stop                  start or stop recording explicitly
   mac-stt status                        report whether `serve` is idle or recording
   mac-stt quit                          exit the background `serve` (it also exits after 10 min idle)
-  mac-stt transcribe                    live transcript per speaker in this terminal:
+  mac-stt transcribe                    live transcript in this terminal (--diarize: per speaker):
                                         space pauses, c copies text since the last copy, a copies all, q quits
-  mac-stt record [--input FILE] [--no-diarize]    one take in this terminal; Control-C finishes
-  mac-stt transcribe FILE... [--no-diarize]
+  mac-stt record [--input FILE] [--diarize]    one take in this terminal; Control-C finishes
+  mac-stt transcribe FILE... [--diarize]
   mac-stt profile-model MODEL.mlmodelc... [--compute ane|gpu|cpu|all]
   mac-stt doctor
 
