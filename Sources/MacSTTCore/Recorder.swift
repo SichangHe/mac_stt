@@ -12,14 +12,25 @@ public final class MicrophoneCapture: @unchecked Sendable {
         overflowError: RecorderError.captureOverrun
     )
 
+    /// `MAC_STT_NO_AEC=1` turns echo cancellation off.
+    public static var echoCancellation: Bool { ProcessInfo.processInfo.environment["MAC_STT_NO_AEC"] == nil }
+
     public init() {}
 
+    /// With echo cancellation, the input node is Apple's voice-processing I/O, which subtracts what the Mac plays.
+    /// It may deliver several channels; channel 0 is the processed microphone.
     public func start() throws -> AsyncThrowingStream<AVAudioPCMBuffer, Error> {
         guard let engine else { preconditionFailure("MicrophoneCapture is single-use") }
         let input = engine.inputNode
+        if Self.echoCancellation {
+            try input.setVoiceProcessingEnabled(true)
+            // Default ducking would quiet the playback the user is listening to.
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(
+                enableAdvancedDucking: false, duckingLevel: .min)
+        }
         let format = input.outputFormat(forBus: 0)
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            guard let copy = buffer.detachedCopy() else { return }
+            guard let copy = buffer.detachedFirstChannel() else { return }
             guard let result = self?.buffers.yield(copy) else { return }
             guard result != .terminated else { return }
             guard result == .enqueued else {
@@ -254,6 +265,18 @@ final class IncrementalDiarizer {
 }
 
 private extension AVAudioPCMBuffer {
+    /// Mono copy of channel 0 (or a plain copy when already mono).
+    func detachedFirstChannel() -> AVAudioPCMBuffer? {
+        guard format.channelCount > 1 else { return detachedCopy() }
+        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false),
+            let copy = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: frameLength),
+            let source = floatChannelData?[0], let target = copy.floatChannelData?[0]
+        else { return nil }
+        copy.frameLength = frameLength
+        memcpy(target, source, Int(frameLength) * MemoryLayout<Float>.size)
+        return copy
+    }
+
     func detachedCopy() -> AVAudioPCMBuffer? {
         guard let copy = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameLength) else {
             return nil
