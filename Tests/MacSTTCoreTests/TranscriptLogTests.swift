@@ -48,8 +48,8 @@ final class TranscriptLogTests: XCTestCase {
         XCTAssertEqual(log.copyNew(), "")
     }
 
-    func testTranscribeWithoutFilesIsLiveWithSpeakers() throws {
+    func testTranscribeWithoutFilesIsLiveWithoutSpeakersUnlessAsked() throws {
         guard case .live(let model) = try CLIParser.parse(["transcribe"]) else { return XCTFail("wrong command") }
-        XCTAssertTrue(model.diarize)
+        XCTAssertFalse(model.diarize)
     }
 }
