@@ -2,7 +2,7 @@
 set -eu
 check_log=$(mktemp "${TMPDIR:-/tmp}/wstt-check.XXXXXX")
 trap 'rm -f "$check_log"' EXIT
-for script in scripts/build scripts/check scripts/fetch-sherpa scripts/e2e scripts/e2e-features scripts/e2e-diarize install.sh; do
+for script in scripts/build scripts/check scripts/fetch-sherpa scripts/e2e scripts/e2e-features scripts/e2e-diarize scripts/e2e-kws install.sh; do
     sh -n "$script"
 done
 "$(dirname "$0")/fetch-sherpa"

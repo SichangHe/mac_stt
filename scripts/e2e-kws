@@ -1,0 +1,32 @@
+#!/bin/sh
+# Keyword spotting on Apple Silicon macOS through a real `serve`: the event line reaches `record`'s stderr, and what it costs.
+# usage: scripts/e2e-kws OUT_DIR [BINARY]
+set -eu
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
+bin=${2:-dist/wstt}
+speech=tests/data/librispeech-dev-clean-240s
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+note() { printf '%s\n' "$*" | tee -a "$out/summary.txt"; }
+cpu_seconds() { ps -o time= -p "$1" | awk -F'[:.]' '{ print $1 * 60 + $2 + $3 / 100 }'; }
+[ -n "${2:-}" ] || scripts/build dist
+python3 -I scripts/wavtool.py prefix $speech.wav $speech.tsv 14 "$out/in14.wav" "$out/ref14.txt" >/dev/null
+limit 1200 "$bin" setup >"$out/setup.txt" 2>&1
+note "setup: $(tail -1 "$out/setup.txt")"
+model=$HOME/.cache/wstt/kws/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01
+printf '▁FOR E VER @FOREVER\n▁LOVE LY ▁CHI L D @LOVELY_CHILD\n' >"$out/keywords.txt"
+"$bin" quit >/dev/null || true
+sleep 1
+limit 600 "$bin" record --input "$model/test_wavs/1.wav" --keywords "$out/keywords.txt" --no-clipboard >"$out/events.out" 2>"$out/events.err" || note "record failed"
+tr '\r' '\n' <"$out/events.err" | grep -a '^kws: ' | tee "$out/events.txt"
+grep -q '^kws: FOREVER t=' "$out/events.txt" && note "event line through serve: PASS" || note "event line through serve: FAIL"
+# Cost: the same real-time take with and without the spotter; the difference in `serve`'s CPU time is the spotter's.
+audio=$(python3 -I -c "import wave;w=wave.open('$out/in14.wav');print(w.getnframes()/w.getframerate())")
+pid=$(pgrep -f 'wstt serve' | head -n 1)
+for mode in "--no-kws" "--kws-threshold 0.25"; do
+    before=$(cpu_seconds "$pid")
+    limit 900 "$bin" record --input "$out/in14.wav" --no-clipboard $mode >/dev/null 2>&1 || true
+    after=$(cpu_seconds "$pid")
+    note "serve CPU for a real-time take of $audio s with $mode: $(python3 -I -c "print('%.1f' % ($after - $before))") s"
+done
+"$bin" quit >/dev/null || true
