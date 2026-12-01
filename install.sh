@@ -14,7 +14,7 @@ asset=wstt-macos-arm64.tar.gz
 
 [ "$(uname -s)" = Darwin ] || { echo "wstt runs on macOS only" >&2; exit 1; }
 # `uname -m` says x86_64 when the shell runs under Rosetta, so ask the hardware instead.
-[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || { echo "wstt needs an Apple Silicon Mac (uname -m: $(uname -m))" >&2; exit 1; }
+[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || { echo "wstt needs an Apple Silicon Mac (uname -m: $(uname -m))" >&2; exit 1; }
 major=$(sw_vers -productVersion | cut -d. -f1)
 # 🧑 "Support my version. I'm not upgrading" (macOS 14.4) ... "Also need to be accelerated"
 # Core ML's stateful decoder needs macOS 15 and did not compile in 7 minutes on a hosted macOS 15.8 runner,
