@@ -3,17 +3,17 @@ import MLX
 import MLXAudioSTT
 
 /// Qwen3-ASR on MLX (Metal GPU), for macOS versions whose Core ML cannot run the Core ML decoder.
-/// `MAC_STT_MLX_DEVICE=cpu` forces the CPU, only to measure what the GPU saves.
+/// `WSTT_MLX_DEVICE=cpu` forces the CPU, only to measure what the GPU saves.
 /// All MLX work runs on one dedicated thread: Metal command buffers in MLX are per thread, and evaluating from
 /// the different threads a plain actor hops between aborted live dictation on macOS 15 with
 /// `failed assertion _status < MTLCommandBufferStatusCommitted`.
 public actor MLXEngine: Qwen3Engine {
     nonisolated public var unownedExecutor: UnownedSerialExecutor { MLXThread.shared.asUnownedSerialExecutor() }
-    private static let trace = ProcessInfo.processInfo.environment["MAC_STT_TRACE"] == "1"
+    private static let trace = ProcessInfo.processInfo.environment["WSTT_TRACE"] == "1"
 
     public static func load(variant: Qwen3Variant) async throws -> MLXEngine {
         let root = try await Qwen3Assets.ensure(variant)
-        if ProcessInfo.processInfo.environment["MAC_STT_MLX_DEVICE"] == "cpu" {
+        if ProcessInfo.processInfo.environment["WSTT_MLX_DEVICE"] == "cpu" {
             Device.setDefault(device: Device(.cpu))
         }
         let engine = MLXEngine()
@@ -52,7 +52,7 @@ public actor MLXEngine: Qwen3Engine {
 final class MLXThread: Thread, SerialExecutor, @unchecked Sendable {
     static let shared: MLXThread = {
         let thread = MLXThread()
-        thread.name = "mac-stt.mlx"
+        thread.name = "wstt.mlx"
         thread.qualityOfService = .userInitiated
         thread.stackSize = 16 << 20
         thread.start()

@@ -1,6 +1,6 @@
 import Foundation
 
-/// `transcribe` and `record` run inside `serve`, so every mac-stt command shares one copy of the models.
+/// `transcribe` and `record` run inside `serve`, so every wstt command shares one copy of the models.
 /// Protocol on the control socket: the client sends `JOB {request json}\n`; the server answers with lines
 /// `P {"text":…}` (live partial), then one `D {result json}` or `E {"text":…}`. For `record`, the client
 /// sends one byte (or closes) to stop.
@@ -91,7 +91,7 @@ public enum JobClient {
         var buffer = [UInt8](repeating: 0, count: 65_536)
         while true {
             let count = read(fd, &buffer, buffer.count)
-            if count <= 0 { throw ControlError.serverFailed("mac-stt serve closed the connection; see \(ControlSocket.logPath)") }
+            if count <= 0 { throw ControlError.serverFailed("wstt serve closed the connection; see \(ControlSocket.logPath)") }
             pending.append(contentsOf: buffer[0..<count])
             while let newline = pending.firstIndex(of: 10) {
                 let message = Array(pending[..<newline])

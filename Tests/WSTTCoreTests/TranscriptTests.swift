@@ -1,5 +1,5 @@
 import FluidAudio
-import MacSTTCore
+import WSTTCore
 import XCTest
 
 final class TranscriptTests: XCTestCase {

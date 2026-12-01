@@ -18,9 +18,9 @@ public enum Qwen3Backend: String, Sendable {
     case coreml
     case mlx
 
-    /// `MAC_STT_BACKEND=coreml|mlx` overrides; otherwise Core ML on macOS 26 or newer, MLX before.
+    /// `WSTT_BACKEND=coreml|mlx` overrides; otherwise Core ML on macOS 26 or newer, MLX before.
     public static var current: Qwen3Backend {
-        if let name = ProcessInfo.processInfo.environment["MAC_STT_BACKEND"], let forced = Qwen3Backend(rawValue: name) {
+        if let name = ProcessInfo.processInfo.environment["WSTT_BACKEND"], let forced = Qwen3Backend(rawValue: name) {
             return forced
         }
         return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 ? .coreml : .mlx

@@ -8,7 +8,7 @@ public enum HardwareError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .requiresAppleSilicon: "mac-stt requires an Apple Silicon Mac"
+        case .requiresAppleSilicon: "wstt requires an Apple Silicon Mac"
         case .requiresMacOS144ForPlan: "model placement inspection requires macOS 14.4 or newer"
         case .noOperations(let model): "Core ML returned no scheduled operations for \(model)"
         }

@@ -1,7 +1,7 @@
 import FluidAudio
 import Foundation
 
-/// State machine behind `mac-stt serve`. Starting a take never waits for an earlier take's
+/// State machine behind `wstt serve`. Starting a take never waits for an earlier take's
 /// transcription: `stop` clears the active take before it awaits any model work.
 public actor DictationService {
     private let options: ServeOptions
@@ -11,7 +11,7 @@ public actor DictationService {
     /// The server exits after this long with no recording and no command, to free memory and the models.
     static let idleExitSeconds: TimeInterval = 600
     private var lastActivity = Date()
-    /// `transcribe`/`record` jobs from other mac-stt commands now running here.
+    /// `transcribe`/`record` jobs from other wstt commands now running here.
     private var jobs = 0
 
     public init(options: ServeOptions) {
@@ -70,8 +70,8 @@ public actor DictationService {
 
     private func start() async throws -> String {
         let input: AudioInput
-        if let fake = ProcessInfo.processInfo.environment["MAC_STT_FAKE_MIC"] {
-            let speed = Double(ProcessInfo.processInfo.environment["MAC_STT_FAKE_MIC_SPEED"] ?? "") ?? 1
+        if let fake = ProcessInfo.processInfo.environment["WSTT_FAKE_MIC"] {
+            let speed = Double(ProcessInfo.processInfo.environment["WSTT_FAKE_MIC_SPEED"] ?? "") ?? 1
             input = .file(path: fake, speed: speed)
         } else {
             try await MicrophonePermission.require()
@@ -112,7 +112,7 @@ public actor DictationService {
     private func jobStarted() { jobs += 1; lastActivity = Date() }
     private func jobEnded() { jobs -= 1; lastActivity = Date() }
 
-    /// Runs a `transcribe` or `record` job for another mac-stt command on this server's models.
+    /// Runs a `transcribe` or `record` job for another wstt command on this server's models.
     public nonisolated func job(_ body: Data, fd: Int32) async {
         let connection = JobConnection(fd: fd)
         await jobStarted()
@@ -131,8 +131,8 @@ public actor DictationService {
         let model = options.model
         guard request.variant == model.variant.rawValue, request.compute == model.compute.rawValue else {
             throw ControlError.serverFailed(
-                "mac-stt serve runs --model \(model.variant.rawValue) --compute \(model.compute.rawValue); "
-                    + "use those, or `mac-stt quit` first so it restarts with yours")
+                "wstt serve runs --model \(model.variant.rawValue) --compute \(model.compute.rawValue); "
+                    + "use those, or `wstt quit` first so it restarts with yours")
         }
         let diarizer = request.diarize ? diarizerTask() : nil
         let engine = self.engine

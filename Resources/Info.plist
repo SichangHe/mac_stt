@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>io.github.sichanghe.mac-stt</string>
+    <string>io.github.sichanghe.wstt</string>
     <key>CFBundleName</key>
-    <string>mac-stt</string>
+    <string>wstt</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>mac-stt records your voice on this Mac to transcribe it. Audio never leaves the device.</string>
+    <string>wstt records your voice on this Mac to transcribe it. Audio never leaves the device.</string>
 </dict>
 </plist>

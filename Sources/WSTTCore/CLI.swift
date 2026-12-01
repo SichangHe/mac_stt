@@ -218,26 +218,26 @@ public enum CLIParser {
 }
 
 public let usage = """
-mac-stt — on-device Qwen3-ASR speech-to-text for Apple Silicon
+wstt — on-device Qwen3-ASR speech-to-text for Apple Silicon
 
 usage:
-  mac-stt setup [--model 1.7b|0.6b]      download and verify models, warm the Neural Engine cache
-  mac-stt serve [--diarize] [--no-clipboard]   keep models warm and wait for toggle commands
-  mac-stt toggle                        start recording; run again to stop, transcribe, and copy
-  mac-stt start | stop                  start or stop recording explicitly
-  mac-stt status                        report whether `serve` is idle or recording
-  mac-stt quit                          exit the background `serve` (it also exits after 10 min idle)
-  mac-stt transcribe                    live transcript in this terminal (--diarize: per speaker):
+  wstt setup [--model 1.7b|0.6b]      download and verify models, warm the Neural Engine cache
+  wstt serve [--diarize] [--no-clipboard]   keep models warm and wait for toggle commands
+  wstt toggle                        start recording; run again to stop, transcribe, and copy
+  wstt start | stop                  start or stop recording explicitly
+  wstt status                        report whether `serve` is idle or recording
+  wstt quit                          exit the background `serve` (it also exits after 10 min idle)
+  wstt transcribe                    live transcript in this terminal (--diarize: per speaker):
                                         space pauses, c copies text since the last copy, a copies all, q quits
-  mac-stt record [--input FILE] [--diarize]    one take in this terminal; Control-C finishes
-  mac-stt transcribe FILE... [--diarize]
-  mac-stt profile-model MODEL.mlmodelc... [--compute ane|gpu|cpu|all]
-  mac-stt doctor
+  wstt record [--input FILE] [--diarize]    one take in this terminal; Control-C finishes
+  wstt transcribe FILE... [--diarize]
+  wstt profile-model MODEL.mlmodelc... [--compute ane|gpu|cpu|all]
+  wstt doctor
 
 options: --model 1.7b|0.6b  --language CODE (default: detect)  --compute ane|gpu|cpu|all
          --no-clipboard  -o PATH  --input-speed N (record --input pacing, default 1)
 
-Bind `mac-stt toggle` to a key with any hotkey tool (Shortcuts, skhd, Raycast, Hammerspoon,
+Bind `wstt toggle` to a key with any hotkey tool (Shortcuts, skhd, Raycast, Hammerspoon,
 BetterTouchTool). The first `toggle` starts `serve` in the background if it is not running.
 Compute `ane` means the audio encoder may use CPU and Neural Engine and the decoder CPU and GPU.
 That is a configuration, not proof of placement: use `profile-model` and `powermetrics`.

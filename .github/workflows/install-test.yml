@@ -19,14 +19,14 @@ jobs:
       - name: installer accepts a Rosetta (x86_64) shell on Apple Silicon
         run: |
           arch -x86_64 /bin/sh -c 'echo "uname -m under Rosetta: $(uname -m)"'
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/install.sh -o /tmp/install.sh
-          MAC_STT_SKIP_SETUP=1 arch -x86_64 /bin/sh /tmp/install.sh
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/install.sh -o /tmp/install.sh
+          WSTT_SKIP_SETUP=1 arch -x86_64 /bin/sh /tmp/install.sh
       - name: one-script install
         env:
-          MAC_STT_VERSION: ${{ inputs.version }}
+          WSTT_VERSION: ${{ inputs.version }}
         run: |
           start=$(date +%s)
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/install.sh | sh
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/install.sh | sh
           echo "install wall time: $(( $(date +%s) - start )) s"
       - name: models are in the Hugging Face cache
         run: |
@@ -34,22 +34,22 @@ jobs:
           du -shL ~/.cache/huggingface/hub/models--*
       - name: second install reuses the cache
         env:
-          MAC_STT_VERSION: ${{ inputs.version }}
+          WSTT_VERSION: ${{ inputs.version }}
         run: |
           start=$(date +%s)
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/install.sh | sh 2>&1 | tee second.log
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/install.sh | sh 2>&1 | tee second.log
           echo "second install wall time: $(( $(date +%s) - start )) s"
           grep -q 'using cached Qwen3-ASR' second.log
           ! grep -q 'downloading Qwen3-ASR' second.log
       - name: use the installed binary
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          mac-stt doctor
+          wstt doctor
           mkdir work && cd work
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/tests/data/librispeech-dev-clean-240s.wav -o speech.wav
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/tests/data/librispeech-dev-clean-240s.tsv -o speech.tsv
-          curl -fsSL https://raw.githubusercontent.com/SichangHe/mac_stt/main/scripts/wavtool.py -o wavtool.py
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/tests/data/librispeech-dev-clean-240s.wav -o speech.wav
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/tests/data/librispeech-dev-clean-240s.tsv -o speech.tsv
+          curl -fsSL https://raw.githubusercontent.com/SichangHe/works-stt/main/scripts/wavtool.py -o wavtool.py
           python3 -I wavtool.py prefix speech.wav speech.tsv 30 in30.wav ref30.txt
-          mac-stt transcribe in30.wav --no-clipboard > out30.txt
+          wstt transcribe in30.wav --no-clipboard > out30.txt
           cat out30.txt
           echo "WER: $(python3 -I wavtool.py wer ref30.txt out30.txt) %"

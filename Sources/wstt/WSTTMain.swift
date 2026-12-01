@@ -1,10 +1,11 @@
 @preconcurrency import CoreML
 import Foundation
-import MacSTTCore
+import WSTTCore
 
 @main
-struct MacSTTMain {
+struct WSTTMain {
     static func main() async {
+        ControlSocket.migrateLegacy()
         do {
             let command = try CLIParser.parse(Array(CommandLine.arguments.dropFirst()))
             try await run(command)
@@ -14,7 +15,7 @@ struct MacSTTMain {
             _exit(0)
         } catch {
             FileHandle.standardError.write(Data("error: \(error.localizedDescription)\n".utf8))
-            FileHandle.standardError.write(Data("run `mac-stt help` for usage\n".utf8))
+            FileHandle.standardError.write(Data("run `wstt help` for usage\n".utf8))
             exit(2)
         }
     }
@@ -28,7 +29,7 @@ struct MacSTTMain {
             print("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
             print("backend: \(Qwen3Backend.current.rawValue)")
             for variant in Qwen3Variant.allCases {
-                print("model qwen3-asr-\(variant.rawValue): \(Qwen3Assets.isComplete(variant) ? "installed" : "not installed (run `mac-stt setup`)")")
+                print("model qwen3-asr-\(variant.rawValue): \(Qwen3Assets.isComplete(variant) ? "installed" : "not installed (run `wstt setup`)")")
             }
             print("control socket: \(ControlSocket.path)")
             print("default policy: \(ComputePolicy.ane.explanation)")
@@ -51,7 +52,7 @@ struct MacSTTMain {
                 handler: { verb in await service.handle(verb) },
                 jobHandler: { body, fd in await service.job(body, fd: fd) })
             try server.start()
-            FileHandle.standardError.write(Data("mac-stt serve listening on \(ControlSocket.path)\n".utf8))
+            FileHandle.standardError.write(Data("wstt serve listening on \(ControlSocket.path)\n".utf8))
             try await Task.sleep(for: .seconds(Double(Int32.max)))
         case .live(let model):
             try await LiveTranscript.run(model: model)

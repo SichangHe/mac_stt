@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the release binary with xcodebuild, because SwiftPM cannot compile MLX's Metal shaders.
-# Output: DIST/mac-stt and DIST/mlx.metallib (MLX looks for `mlx.metallib` next to the binary).
+# Output: DIST/wstt and DIST/mlx.metallib (MLX looks for `mlx.metallib` next to the binary).
 # usage: scripts/build DIST
 set -eu
 dist=$1
@@ -8,7 +8,7 @@ mkdir -p "$dist"
 xcodebuild -downloadComponent MetalToolchain >/dev/null 2>&1 || true
 # MLX compiles some kernels at run time. macOS 14 only has Metal 3.1, which lacks metal::remove_addrspace_t,
 # so rewrite that use into a form 3.1 accepts (decltype of a prvalue carries no address space).
-xcodebuild -resolvePackageDependencies -scheme mac-stt -derivedDataPath .xcbuild >"$dist/resolve.log" 2>&1 ||
+xcodebuild -resolvePackageDependencies -scheme wstt -derivedDataPath .xcbuild >"$dist/resolve.log" 2>&1 ||
     { tail -n 40 "$dist/resolve.log"; exit 1; }
 cmlx=.xcbuild/SourcePackages/checkouts/mlx-swift/Source/Cmlx
 files=$(grep -rl 'remove_addrspace_t<decltype(res)>' "$cmlx" || true)
@@ -17,25 +17,25 @@ for f in $files; do
     chmod u+w "$f"
     perl -pi -e 's/metal::remove_addrspace_t<decltype\(res\)>/decltype(tv __op__ uv)/' "$f"
 done
-# MAC_STT_METAL_3_1=1 makes MLX compile run-time kernels as Metal 3.1 on newer macOS, reproducing macOS 14 in CI.
+# WSTT_METAL_3_1=1 makes MLX compile run-time kernels as Metal 3.1 on newer macOS, reproducing macOS 14 in CI.
 dev=$cmlx/mlx/mlx/backend/metal/device.cpp
-if ! grep -q MAC_STT_METAL_3_1 "$dev"; then
+if ! grep -q WSTT_METAL_3_1 "$dev"; then
     chmod u+w "$dev"
-    perl -0pi -e 's/(auto get_metal_version_ = \[\]\(\) \{\n)/$1    if (std::getenv("MAC_STT_METAL_3_1")) {\n      return MTL::LanguageVersion3_1;\n    }\n/' "$dev"
-    grep -q MAC_STT_METAL_3_1 "$dev" || { echo "MLX device.cpp patch target not found" >&2; exit 1; }
+    perl -0pi -e 's/(auto get_metal_version_ = \[\]\(\) \{\n)/$1    if (std::getenv("WSTT_METAL_3_1")) {\n      return MTL::LanguageVersion3_1;\n    }\n/' "$dev"
+    grep -q WSTT_METAL_3_1 "$dev" || { echo "MLX device.cpp patch target not found" >&2; exit 1; }
 fi
-xcodebuild build -scheme mac-stt -configuration Release -destination 'platform=macOS,arch=arm64' \
+xcodebuild build -scheme wstt -configuration Release -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath .xcbuild -skipPackagePluginValidation -skipMacroValidation \
     CLANG_ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO >"$dist/build.log" 2>&1 ||
     { tail -n 80 "$dist/build.log"; exit 1; }
 products=.xcbuild/Build/Products/Release
-cp "$products/mac-stt" "$dist/mac-stt"
+cp "$products/wstt" "$dist/wstt"
 metallib=$(find "$products" -name default.metallib | head -n 1)
 [ -n "$metallib" ] || { echo "no default.metallib in $products" >&2; exit 1; }
 cp "$metallib" "$dist/mlx.metallib"
 # Coverage instrumentation makes the binary write default.profraw into its working directory.
-if strings -a "$dist/mac-stt" | grep -q default.profraw; then
-    echo "mac-stt is coverage-instrumented; flags seen in the build log:" >&2
+if strings -a "$dist/wstt" | grep -q default.profraw; then
+    echo "wstt is coverage-instrumented; flags seen in the build log:" >&2
     grep -oE -- '-(profile-generate|profile-coverage-mapping|fprofile-instr-generate|fcoverage-mapping)' "$dist/build.log" | sort | uniq -c >&2
     exit 1
 fi

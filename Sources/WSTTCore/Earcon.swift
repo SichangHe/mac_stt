@@ -17,7 +17,7 @@ enum Earcon: String {
 
     private func file() throws -> URL {
         let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("mac-stt", isDirectory: true)
+            .appendingPathComponent("wstt", isDirectory: true)
         let url = dir.appendingPathComponent("\(rawValue)-v1.wav")
         if FileManager.default.fileExists(atPath: url.path) { return url }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

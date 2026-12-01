@@ -4,13 +4,13 @@
 set -eu
 out=$1
 mkdir -p "$out"
-bin=${2:-dist/mac-stt}
+bin=${2:-dist/wstt}
 data=tests/data
 speech=$data/librispeech-dev-clean-240s
-export MAC_STT_TRACE=1
+export WSTT_TRACE=1
 # every long step gets a deadline so a stall fails fast with logs instead of using the job timeout
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-collect() { cp "$HOME/Library/Application Support/mac-stt/serve.log" "$out/serve.log" 2>/dev/null || true; }
+collect() { cp "$HOME/.config/wstt/serve.log" "$out/serve.log" 2>/dev/null || true; }
 trap collect EXIT
 note() { printf '%s\n' "$*" | tee -a "$out/summary.txt"; }
 [ "$(uname -m)" = arm64 ] || { echo "needs arm64" >&2; exit 1; }

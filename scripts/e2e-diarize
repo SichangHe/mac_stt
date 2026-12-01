@@ -4,11 +4,11 @@
 set -eu
 out=$1
 mkdir -p "$out"
-bin=${2:-dist/mac-stt}
+bin=${2:-dist/wstt}
 speech=tests/data/librispeech-dev-clean-240s
-export MAC_STT_TRACE=1
+export WSTT_TRACE=1
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-collect() { cp "$HOME/Library/Application Support/mac-stt/serve.log" "$out/serve.log" 2>/dev/null || true; }
+collect() { cp "$HOME/.config/wstt/serve.log" "$out/serve.log" 2>/dev/null || true; }
 trap collect EXIT
 note() { printf '%s\n' "$*" | tee -a "$out/summary.txt"; }
 now() { python3 -I -c 'import time;print(time.time())'; }

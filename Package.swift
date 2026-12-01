@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "mac-stt",
+    name: "wstt",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "MacSTTCore", targets: ["MacSTTCore"]),
-        .executable(name: "mac-stt", targets: ["mac-stt"]),
+        .library(name: "WSTTCore", targets: ["WSTTCore"]),
+        .executable(name: "wstt", targets: ["wstt"]),
     ],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.6"),
@@ -15,7 +15,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "MacSTTCore",
+            name: "WSTTCore",
             dependencies: [
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
@@ -23,17 +23,17 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "mac-stt",
-            dependencies: ["MacSTTCore"],
+            name: "wstt",
+            dependencies: ["WSTTCore"],
             linkerSettings: [
                 // Gives the binary its own microphone-permission identity.
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Resources/Info.plist"])
             ]
         ),
         .testTarget(
-            name: "MacSTTCoreTests",
+            name: "WSTTCoreTests",
             dependencies: [
-                "MacSTTCore",
+                "WSTTCore",
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ]
         ),

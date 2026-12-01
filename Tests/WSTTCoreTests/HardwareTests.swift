@@ -1,4 +1,4 @@
-import MacSTTCore
+import WSTTCore
 import XCTest
 
 final class HardwareTests: XCTestCase {

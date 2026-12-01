@@ -3,12 +3,12 @@
 # usage: scripts/e2e-features OUT_DIR [BINARY]
 set -eu
 mkdir -p "$1"
-out=$(cd "$1" && pwd)  # absolute: the background server resolves MAC_STT_FAKE_MIC from its own working directory
-bin=${2:-dist/mac-stt}
+out=$(cd "$1" && pwd)  # absolute: the background server resolves WSTT_FAKE_MIC from its own working directory
+bin=${2:-dist/wstt}
 speech=tests/data/librispeech-dev-clean-240s
-export MAC_STT_TRACE=1
+export WSTT_TRACE=1
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-collect() { cp "$HOME/Library/Application Support/mac-stt/serve.log" "$out/serve.log" 2>/dev/null || true; }
+collect() { cp "$HOME/.config/wstt/serve.log" "$out/serve.log" 2>/dev/null || true; }
 trap collect EXIT
 note() { printf '%s\n' "$*" | tee -a "$out/summary.txt"; }
 now() { python3 -I -c 'import time;print(time.time())'; }
@@ -26,10 +26,10 @@ limit 600 "$bin" transcribe "$out/in6.wav" >"$out/clip.stdout" 2>/dev/null
 [ "$(pbpaste)" = "$(cat "$out/clip.stdout")" ] && note "clipboard default: PASS: $(pbpaste)" || note "clipboard default: FAIL"
 
 # 2. toggle flow; a WAV file stands in for the microphone, paced at real time through the same pipeline.
-# `serve` reads MAC_STT_FAKE_MIC when it starts, so restart the one `transcribe` started.
+# `serve` reads WSTT_FAKE_MIC when it starts, so restart the one `transcribe` started.
 "$bin" quit >/dev/null || true
 sleep 1
-export MAC_STT_FAKE_MIC="$out/in14.wav"
+export WSTT_FAKE_MIC="$out/in14.wav"
 printf 'sentinel' | pbcopy
 note "toggle 1: $(limit 600 "$bin" toggle)"
 sleep 15
@@ -43,7 +43,7 @@ note "toggle WER: $(python3 -I scripts/wavtool.py wer "$out/ref14.txt" "$out/tog
 # 3. recording is not blocked by a transcription still running
 "$bin" quit >/dev/null || true
 sleep 1
-export MAC_STT_FAKE_MIC="$out/in6.wav"
+export WSTT_FAKE_MIC="$out/in6.wav"
 "$bin" toggle >/dev/null
 sleep 8
 "$bin" toggle >"$out/overlap-a.txt" &
@@ -55,7 +55,7 @@ limit 900 "$bin" toggle >"$out/overlap-b.txt"
 note "overlap: first take: $(cat "$out/overlap-a.txt")"
 note "overlap: second take: $(cat "$out/overlap-b.txt")"
 "$bin" quit >/dev/null || true
-grep -a 'finalize_seconds\|models ready\|recording started' "$HOME/Library/Application Support/mac-stt/serve.log" | tee -a "$out/summary.txt" || true
+grep -a 'finalize_seconds\|models ready\|recording started' "$HOME/.config/wstt/serve.log" | tee -a "$out/summary.txt" || true
 
 # 4. diarization on real multi-speaker meeting speech (AMI ES2004a seconds 300 to 345)
 url=https://huggingface.co/datasets/FluidInference/ami-corpus-mirror/resolve/main/sdm/ES2004a.Mix-Headset.wav

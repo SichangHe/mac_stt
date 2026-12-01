@@ -2,9 +2,27 @@ import Darwin
 import Foundation
 
 public enum ControlSocket {
+    /// `~/.config/wstt`: the control socket, the server log, and (later) config files.
     public static var directory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/wstt")
+    }
+    /// Pre-rename (`mac-stt`) data directory.
+    static var legacyDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("mac-stt")
+    }
+
+    /// Moves the `mac-stt` data directory to `directory` once, and lets the old `MAC_STT_*` environment
+    /// variables stand in for unset `WSTT_*` ones, so setups made for `mac-stt` keep working.
+    public static func migrateLegacy() {
+        let files = FileManager.default
+        if files.fileExists(atPath: legacyDirectory.path), !files.fileExists(atPath: directory.path) {
+            try? files.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? files.moveItem(at: legacyDirectory, to: directory)
+        }
+        for (name, value) in ProcessInfo.processInfo.environment where name.hasPrefix("MAC_STT_") {
+            setenv("WSTT_" + name.dropFirst("MAC_STT_".count), value, 0)
+        }
     }
     public static var path: String { directory.appendingPathComponent("control.sock").path }
     public static var logPath: String { directory.appendingPathComponent("serve.log").path }
@@ -41,7 +59,7 @@ public enum ControlError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .serverFailed(let message): message
-        case .notReachable: "could not reach mac-stt serve; see \(ControlSocket.logPath)"
+        case .notReachable: "could not reach wstt serve; see \(ControlSocket.logPath)"
         }
     }
 }
@@ -86,7 +104,7 @@ public enum ControlClient {
     /// Starts `serve` detached and as its own TCC "responsible process" (posix_spawn with the
     /// responsibility disclaim attribute). Otherwise macOS attributes microphone access to whatever
     /// launched `toggle` (Karabiner, a hotkey app), which has no microphone permission and cannot be
-    /// added in System Settings; disclaimed, macOS asks once for mac-stt itself.
+    /// added in System Settings; disclaimed, macOS asks once for wstt itself.
     private static func launchServer(arguments: [String] = []) throws {
         try FileManager.default.createDirectory(at: ControlSocket.directory, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: ControlSocket.logPath, contents: nil)
@@ -114,7 +132,7 @@ public enum ControlClient {
         var pid: pid_t = 0
         let status = posix_spawn(&pid, executable, &actions, &attributes, argv, environ)
         guard status == 0 else {
-            throw ControlError.serverFailed("cannot start mac-stt serve: \(String(cString: strerror(status)))")
+            throw ControlError.serverFailed("cannot start wstt serve: \(String(cString: strerror(status)))")
         }
     }
 }
@@ -138,7 +156,7 @@ public final class ControlServer: @unchecked Sendable {
         try FileManager.default.createDirectory(at: ControlSocket.directory, withIntermediateDirectories: true)
         if let existing = ControlSocket.connectClient() {
             close(existing)
-            throw ControlError.serverFailed("mac-stt serve is already running")
+            throw ControlError.serverFailed("wstt serve is already running")
         }
         unlink(ControlSocket.path)
         descriptor = socket(AF_UNIX, SOCK_STREAM, 0)

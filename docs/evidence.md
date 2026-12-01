@@ -6,7 +6,7 @@ Test speech: LibriSpeech dev-clean, speaker 1272, utterances joined with 0.8 s g
 
 ## accuracy and latency versus speech length
 
-Run https://github.com/SichangHe/mac_stt/actions/runs/42688419358 (the fastest runner we drew). File mode processes the whole file as fast as it can. Stream mode feeds the same audio at real-time pace through `mac-stt record --input`, then measures the time from the last sample to the final text.
+Run https://github.com/SichangHe/works-stt/actions/runs/42688419358 (the fastest runner we drew). File mode processes the whole file as fast as it can. Stream mode feeds the same audio at real-time pace through `wstt record --input`, then measures the time from the last sample to the final text.
 
 ```
 speech    file proc   WER     stream finalize
@@ -20,11 +20,11 @@ speech    file proc   WER     stream finalize
 
 Stream WER equals file WER at every length (same segmenter and model). The wait after stopping stayed between 1.1 and 5.0 s as speech grew 38-fold, which is the intended behavior: only the last segment is left when recording stops.
 
-On slower runners decoding took 0.6 to 1.9 s per token (https://github.com/SichangHe/mac_stt/actions/runs/42700505286: `trace: audio 6.4s mel 3 ms encode 4454 ms (1 windows) decode 27904 ms (25 tokens, 1116.2 ms/token)`), and transcription fell behind real time, so finalize took 39 to 168 s. The model card reports 4.9 ms per decoder step on an M5 Max. Which of the two a real Mac resembles is unmeasured here.
+On slower runners decoding took 0.6 to 1.9 s per token (https://github.com/SichangHe/works-stt/actions/runs/42700505286: `trace: audio 6.4s mel 3 ms encode 4454 ms (1 windows) decode 27904 ms (25 tokens, 1116.2 ms/token)`), and transcription fell behind real time, so finalize took 39 to 168 s. The model card reports 4.9 ms per decoder step on an M5 Max. Which of the two a real Mac resembles is unmeasured here.
 
 ## features
 
-Run https://github.com/SichangHe/mac_stt/actions/runs/42708325859 (`scripts/e2e-features`):
+Run https://github.com/SichangHe/works-stt/actions/runs/42708325859 (`scripts/e2e-features`):
 
 ```
 clipboard opt-out: PASS (sentinel unchanged)
@@ -38,9 +38,9 @@ overlap: second take starts while the first finalizes: recording
 [22:11:09] recording started
 ```
 
-The toggle test starts the real `serve` daemon through `mac-stt toggle`, feeds a WAV file through the capture path in place of the microphone (`MAC_STT_FAKE_MIC`), and stops it with a second `toggle`. The "recording started" at 22:11:09 is the second take beginning in the same second the first take's result was written, while the first take's transcription had run for 68 s of finalize; the first take's output arrived afterwards. Not observed: a real microphone, a real key press, macOS microphone permission, the start and stop sounds.
+The toggle test starts the real `serve` daemon through `wstt toggle`, feeds a WAV file through the capture path in place of the microphone (`WSTT_FAKE_MIC`), and stops it with a second `toggle`. The "recording started" at 22:11:09 is the second take beginning in the same second the first take's result was written, while the first take's transcription had run for 68 s of finalize; the first take's output arrived afterwards. Not observed: a real microphone, a real key press, macOS microphone permission, the start and stop sounds.
 
-Diarization, run https://github.com/SichangHe/mac_stt/actions/runs/42710742189 (AMI ES2004a, seconds 300 to 390): 3 distinct speakers in both modes.
+Diarization, run https://github.com/SichangHe/works-stt/actions/runs/42710742189 (AMI ES2004a, seconds 300 to 390): 3 distinct speakers in both modes.
 
 ```
 diarization (file): 3 distinct speakers
@@ -54,11 +54,11 @@ The first 8 s ("A kind of dog.") is labeled `unknown`. There is no WER or diariz
 
 ## install
 
-Run https://github.com/SichangHe/mac_stt/actions/runs/42692984387 (macos-26, no checkout, the public script):
+Run https://github.com/SichangHe/works-stt/actions/runs/42692984387 (macos-26, no checkout, the public script):
 
 ```
-mac-stt-macos-arm64.tar.gz: OK
-installed /Users/runner/.local/bin/mac-stt
+wstt-macos-arm64.tar.gz: OK
+installed /Users/runner/.local/bin/wstt
 [..] loading encoder (ane)
 [..] decoder loaded
 setup complete: models ready in 105.9 s, first inference 37.05 s
@@ -69,4 +69,4 @@ WER: 2.41 %
 
 ## macOS 15
 
-On `macos-15` (15.8.2) the decoder's first Core ML load did not finish in 7 minutes under `cpu`, `gpu` or `ane` (https://github.com/SichangHe/mac_stt/actions/runs/42683370247; a stack sample shows it in `bnns::GraphCompile`). On macOS 26.7.2 it loaded in 7 to 75 s. The program therefore requires macOS 26.
+On `macos-15` (15.8.2) the decoder's first Core ML load did not finish in 7 minutes under `cpu`, `gpu` or `ane` (https://github.com/SichangHe/works-stt/actions/runs/42683370247; a stack sample shows it in `bnns::GraphCompile`). On macOS 26.7.2 it loaded in 7 to 75 s. The program therefore requires macOS 26.

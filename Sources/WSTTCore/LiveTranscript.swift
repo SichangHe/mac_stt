@@ -2,13 +2,13 @@ import AppKit
 import Darwin
 import Foundation
 
-/// `mac-stt transcribe` with no files: a full-screen terminal view of the live transcript, one line per
+/// `wstt transcribe` with no files: a full-screen terminal view of the live transcript, one line per
 /// speaker turn. Recording runs in `serve` (the shared models); each unpaused stretch is one take.
 /// Keys: space pauses/resumes, c copies the text since the last copy, a copies everything, q quits.
 public enum LiveTranscript {
     public static func run(model: ModelOptions) async throws {
         guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1 else {
-            throw ControlError.serverFailed("live `mac-stt transcribe` needs a terminal; give files to transcribe them")
+            throw ControlError.serverFailed("live `wstt transcribe` needs a terminal; give files to transcribe them")
         }
         let view = LiveView(model: model)
         try await view.run()
@@ -25,7 +25,7 @@ final class LiveView: @unchecked Sendable {
     private var stopCurrent: (() -> Void)?
     private var running: [Task<Void, Never>] = []
     private var quitting = false
-    private let redrawQueue = DispatchQueue(label: "mac-stt.live.redraw")
+    private let redrawQueue = DispatchQueue(label: "wstt.live.redraw")
     private var redrawQueued = false
     private var saved = termios()
 

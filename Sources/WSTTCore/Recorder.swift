@@ -16,8 +16,8 @@ public final class MicrophoneCapture: @unchecked Sendable {
     /// Off after voice processing failed once on this device setup (it does not work with every Bluetooth headset).
     private var useVoiceProcessing = MicrophoneCapture.echoCancellation
 
-    /// `MAC_STT_NO_AEC=1` turns echo cancellation off.
-    public static var echoCancellation: Bool { ProcessInfo.processInfo.environment["MAC_STT_NO_AEC"] == nil }
+    /// `WSTT_NO_AEC=1` turns echo cancellation off.
+    public static var echoCancellation: Bool { ProcessInfo.processInfo.environment["WSTT_NO_AEC"] == nil }
 
     public init() {}
 
@@ -183,7 +183,7 @@ public enum RecorderError: Error, LocalizedError {
         case .invalidAudioFile:
             "could not allocate an audio-file input buffer"
         case .microphonePermissionDenied(let state):
-            "microphone access is required (\(state)). macOS asks the app that started mac-stt; "
+            "microphone access is required (\(state)). macOS asks the app that started wstt; "
                 + "allow it in System Settings > Privacy & Security > Microphone, or reset with "
                 + "`tccutil reset Microphone BUNDLE_ID` and retry"
         case .captureOverrun:
