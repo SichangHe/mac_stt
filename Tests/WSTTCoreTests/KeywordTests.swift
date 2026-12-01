@@ -61,9 +61,13 @@ final class KeywordSignalTests: XCTestCase {
         var gain = KeywordGain()
         _ = gain.apply([Float](repeating: 0.3, count: 1_600))
         XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.01, accuracy: 1e-4)
-        // the peak decays by 0.9985 per 1/12 s: about 140 s to fall from 0.3 to 0.025
-        for _ in 0..<1_500 { _ = gain.apply([Float](repeating: 0.01, count: 1_600)) }
+        // the peak falls from 0.3 to 0.025 in about 4.4 s, whatever the chunk size
+        for _ in 0..<50 { _ = gain.apply([Float](repeating: 0.01, count: 1_600)) }
         XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.12, accuracy: 1e-3)
+        var coarse = KeywordGain()
+        _ = coarse.apply([Float](repeating: 0.3, count: 1_600))
+        for _ in 0..<5 { _ = coarse.apply([Float](repeating: 0.01, count: 16_000)) }
+        XCTAssertEqual(coarse.apply([Float](repeating: 0.01, count: 1_600))[0], 0.12, accuracy: 1e-3)
     }
 
     func testOnsetFiresOncePerStretchOfSpeechAndNotForABlip() {

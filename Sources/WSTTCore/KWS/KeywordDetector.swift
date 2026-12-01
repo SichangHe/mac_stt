@@ -55,8 +55,9 @@ struct KeywordGain {
 
     mutating func apply(_ samples: [Float]) -> [Float] {
         let chunkPeak = samples.reduce(0) { max($0, abs($1)) }
-        // The web app decays by 0.9985 per chunk at 12 chunks a second: about 4 s of memory.
-        let decay = Float(pow(0.9985, Double(samples.count) / 16_000 * 12))
+        // The web app decays by 0.9985 per 128-sample frame at 48 kHz (375 frames a second): about 4 s of memory
+        // whatever the chunk size, so the decay here follows time.
+        let decay = Float(pow(0.9985, Double(samples.count) / 16_000 * 375))
         peak = max(chunkPeak, peak * decay)
         let gain = max(1, min(12, 0.3 / max(peak, 0.01)))
         return gain == 1 ? samples : samples.map { max(-1, min(1, $0 * gain)) }
