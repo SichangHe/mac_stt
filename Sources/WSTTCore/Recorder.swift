@@ -77,21 +77,21 @@ public final class MicrophoneCapture: @unchecked Sendable {
     }
 
     private func attempt(_ engine: AVAudioEngine) throws {
+        let t0 = Date()
+        func ms(_ since: Date) -> String { String(format: "%.0f ms", Date().timeIntervalSince(since) * 1000) }
         let input = engine.inputNode
+        let tVP = Date()
         if useVoiceProcessing, !input.isVoiceProcessingEnabled {
             try input.setVoiceProcessingEnabled(true)
             // Default ducking would quiet the playback the user is listening to.
             input.voiceProcessingOtherAudioDuckingConfiguration = .init(
                 enableAdvancedDucking: false, duckingLevel: .min)
         }
+        let vpTime = ms(tVP)
         let format = input.outputFormat(forBus: 0)
-        let device = AVCaptureDevice.default(for: .audio)?.localizedName ?? "unknown device"
         guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw RecorderError.noInput("\(device) reports no usable audio format")
+            throw RecorderError.noInput("the input device reports no usable audio format")
         }
-        Self.log(
-            "\(device), \(Int(format.sampleRate)) Hz, \(format.channelCount) channel(s), echo cancellation "
-                + (input.isVoiceProcessingEnabled ? "on" : "off"))
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             guard let copy = buffer.detachedFirstChannel() else { return }
             guard let result = self?.buffers.yield(copy) else { return }
@@ -104,12 +104,22 @@ public final class MicrophoneCapture: @unchecked Sendable {
                 return
             }
         }
+        let tStart = Date()
         engine.prepare()
         do {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
             throw error
+        }
+        // Timing of each step, so a slow start can be traced in serve.log. The device name is looked up after
+        // capture runs: AVCaptureDevice discovery can take a noticeable time.
+        let startTime = ms(tStart), total = ms(t0), echo = input.isVoiceProcessingEnabled
+        DispatchQueue.global(qos: .utility).async {
+            let device = AVCaptureDevice.default(for: .audio)?.localizedName ?? "unknown device"
+            Self.log(
+                "\(device), \(Int(format.sampleRate)) Hz, \(format.channelCount) channel(s), echo cancellation "
+                    + "\(echo ? "on" : "off"); setup \(total) (voice processing \(vpTime), engine start \(startTime))")
         }
     }
 

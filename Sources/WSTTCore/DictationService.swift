@@ -69,6 +69,7 @@ public actor DictationService {
     }
 
     private func start() async throws -> String {
+        let began = Date()
         let input: AudioInput
         if let fake = ProcessInfo.processInfo.environment["WSTT_FAKE_MIC"] {
             let speed = Double(ProcessInfo.processInfo.environment["WSTT_FAKE_MIC_SPEED"] ?? "") ?? 1
@@ -84,7 +85,7 @@ public actor DictationService {
                 PartialWindow.update(text)
             })
         PartialWindow.update("")
-        Self.log("recording started")
+        Self.log(String(format: "recording started %.0f ms after the command", Date().timeIntervalSince(began) * 1000))
         Earcon.start.play()
         return "recording"
     }
