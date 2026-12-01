@@ -22,7 +22,8 @@ public struct DictationResult: Sendable {
 public final class DictationTake: @unchecked Sendable {
     private let engine: Task<any Qwen3Engine, Error>
     private let session: Qwen3Session
-    private let capture: MicrophoneCapture?
+    /// Subscription to the shared microphone capture; nil for a file input.
+    private let microphone: UUID?
     private let consumer: Task<Void, Error>
     private let diarization: BackgroundStreamWorker<[Float], [SpeakerSpan]>?
     private let language: String?
@@ -44,15 +45,16 @@ public final class DictationTake: @unchecked Sendable {
         session = Qwen3Session(
             engine: engine, language: language, keepAudio: diarizer != nil, onPartial: onPartial,
             onTail: onTail, onSegment: onSegment)
-        let stream: AsyncThrowingStream<AVAudioPCMBuffer, Error>
+        var micSamples: AsyncThrowingStream<[Float], Error>?
+        var fileBuffers: AsyncThrowingStream<AVAudioPCMBuffer, Error>?
         switch input {
         case .microphone:
-            let microphone = MicrophoneCapture()
-            capture = microphone
-            stream = try microphone.start()
+            let subscription = try MicrophoneHub.shared.subscribe()
+            microphone = subscription.id
+            micSamples = subscription.samples
         case .file(let path, let speed):
-            capture = nil
-            stream = try AudioFileBufferReader.stream(path: path, speed: speed)
+            microphone = nil
+            fileBuffers = try AudioFileBufferReader.stream(path: path, speed: speed)
         }
         let worker = diarizer.map { models in
             BackgroundStreamWorker<[Float], [SpeakerSpan]>(
@@ -68,15 +70,19 @@ public final class DictationTake: @unchecked Sendable {
         }
         diarization = worker
         let session = self.session
-        consumer = Task {
-            let converter = AudioConverter()
+        consumer = Task { [micSamples, fileBuffers] in
             var chunker = DiarizationChunker()
-            for try await buffer in stream {
-                let samples = try converter.resampleBuffer(buffer)
+            func take(_ samples: [Float]) {
                 session.append(samples)
                 if let worker {
                     for chunk in chunker.append(samples) { _ = worker.send(chunk) }
                 }
+            }
+            if let micSamples {
+                for try await samples in micSamples { take(samples) }
+            } else if let fileBuffers {
+                let converter = AudioConverter()
+                for try await buffer in fileBuffers { take(try converter.resampleBuffer(buffer)) }
             }
             if let worker, let tail = chunker.finish() { _ = worker.send(tail) }
         }
@@ -86,7 +92,7 @@ public final class DictationTake: @unchecked Sendable {
     public func waitForInputEnd() async throws { try await consumer.value }
 
     public func stop() async throws -> DictationResult {
-        capture?.stop()
+        if let microphone { MicrophoneHub.shared.unsubscribe(microphone) }
         try await consumer.value
         let ended = Date()
         let speech = Double(session.samplesReceived) / 16_000
