@@ -61,7 +61,8 @@ final class KeywordSignalTests: XCTestCase {
         var gain = KeywordGain()
         _ = gain.apply([Float](repeating: 0.3, count: 1_600))
         XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.01, accuracy: 1e-4)
-        for _ in 0..<200 { _ = gain.apply([Float](repeating: 0.01, count: 1_600)) }
+        // the peak decays by 0.9985 per 1/12 s: about 140 s to fall from 0.3 to 0.025
+        for _ in 0..<1_500 { _ = gain.apply([Float](repeating: 0.01, count: 1_600)) }
         XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.12, accuracy: 1e-3)
     }
 
