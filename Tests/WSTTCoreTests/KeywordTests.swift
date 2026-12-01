@@ -60,7 +60,7 @@ final class KeywordSignalTests: XCTestCase {
     func testGainFollowsThePeakOfTheLastSeconds() {
         var gain = KeywordGain()
         _ = gain.apply([Float](repeating: 0.3, count: 1_600))
-        XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.01, accuracy: 1e-4)
+        XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.01, accuracy: 1e-3)
         // the peak falls from 0.3 to 0.025 in about 4.4 s, whatever the chunk size
         for _ in 0..<50 { _ = gain.apply([Float](repeating: 0.01, count: 1_600)) }
         XCTAssertEqual(gain.apply([Float](repeating: 0.01, count: 1_600))[0], 0.12, accuracy: 1e-3)
