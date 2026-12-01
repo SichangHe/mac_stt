@@ -11,24 +11,87 @@ public final class MicrophoneCapture: @unchecked Sendable {
         capacity: bufferedFrames,
         overflowError: RecorderError.captureOverrun
     )
+    private let lock = NSLock()
+    private var observer: NSObjectProtocol?
+    /// Off after voice processing failed once on this device setup (it does not work with every Bluetooth headset).
+    private var useVoiceProcessing = MicrophoneCapture.echoCancellation
 
     /// `MAC_STT_NO_AEC=1` turns echo cancellation off.
     public static var echoCancellation: Bool { ProcessInfo.processInfo.environment["MAC_STT_NO_AEC"] == nil }
 
     public init() {}
 
+    static func log(_ message: String) {
+        FileHandle.standardError.write(Data("[\(ISO8601DateFormatter().string(from: Date()))] microphone: \(message)\n".utf8))
+    }
+
     /// With echo cancellation, the input node is Apple's voice-processing I/O, which subtracts what the Mac plays.
     /// It may deliver several channels; channel 0 is the processed microphone.
+    ///
+    /// Connecting or removing a headset (AirPods switch to their low-rate headset mode when their microphone is
+    /// used) changes the input format and stops the engine; macOS then posts a configuration-change notice, and
+    /// capture restarts with the new format instead of silently receiving nothing.
     public func start() throws -> AsyncThrowingStream<AVAudioPCMBuffer, Error> {
         guard let engine else { preconditionFailure("MicrophoneCapture is single-use") }
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            try run(engine)
+        } catch {
+            buffers.finish()
+            throw error
+        }
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in self?.restart() }
+        return buffers.stream
+    }
+
+    public func stop() {
+        lock.lock()
+        defer { lock.unlock() }
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        if let engine {
+            if engine.isRunning { engine.stop() }
+            engine.inputNode.removeTap(onBus: 0)
+            engine.reset()
+        }
+        engine = nil
+        buffers.finish()
+    }
+
+    /// Installs the tap for the current input format and starts the engine. With voice processing, a failure
+    /// retries once without it.
+    private func run(_ engine: AVAudioEngine) throws {
+        do {
+            try attempt(engine)
+        } catch where useVoiceProcessing {
+            Self.log("voice processing failed (\(error.localizedDescription)); retrying without echo cancellation")
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            try? engine.inputNode.setVoiceProcessingEnabled(false)
+            useVoiceProcessing = false
+            try attempt(engine)
+        }
+    }
+
+    private func attempt(_ engine: AVAudioEngine) throws {
         let input = engine.inputNode
-        if Self.echoCancellation {
+        if useVoiceProcessing, !input.isVoiceProcessingEnabled {
             try input.setVoiceProcessingEnabled(true)
             // Default ducking would quiet the playback the user is listening to.
             input.voiceProcessingOtherAudioDuckingConfiguration = .init(
                 enableAdvancedDucking: false, duckingLevel: .min)
         }
         let format = input.outputFormat(forBus: 0)
+        let device = AVCaptureDevice.default(for: .audio)?.localizedName ?? "unknown device"
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw RecorderError.noInput("\(device) reports no usable audio format")
+        }
+        Self.log(
+            "\(device), \(Int(format.sampleRate)) Hz, \(format.channelCount) channel(s), echo cancellation "
+                + (input.isVoiceProcessingEnabled ? "on" : "off"))
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
             guard let copy = buffer.detachedFirstChannel() else { return }
             guard let result = self?.buffers.yield(copy) else { return }
@@ -46,20 +109,32 @@ public final class MicrophoneCapture: @unchecked Sendable {
             try engine.start()
         } catch {
             input.removeTap(onBus: 0)
-            buffers.finish()
             throw error
         }
-        return buffers.stream
     }
 
-    public func stop() {
-        if let engine {
-            if engine.isRunning { engine.stop() }
-            engine.inputNode.removeTap(onBus: 0)
-            engine.reset()
+    /// The device or its format changed: macOS stopped the engine. The new format can take a moment to settle,
+    /// so retry for about 3 s; give up by ending the stream, which finishes the take with the audio so far.
+    private func restart() {
+        Thread.detachNewThread { [self] in
+            lock.lock()
+            defer { lock.unlock() }
+            guard let engine else { return }
+            Self.log("audio device changed; restarting capture")
+            for _ in 0..<15 {
+                if engine.isRunning { engine.stop() }
+                engine.inputNode.removeTap(onBus: 0)
+                do {
+                    try run(engine)
+                    return
+                } catch {
+                    Self.log("restart failed: \(error.localizedDescription)")
+                    usleep(200_000)
+                }
+            }
+            Self.log("giving up; the take ends with the audio captured so far")
+            buffers.finish()
         }
-        engine = nil
-        buffers.finish()
     }
 }
 
@@ -99,6 +174,7 @@ public enum RecorderError: Error, LocalizedError {
     case captureOverrun
     case diarizationOverrun
     case diarizationStopped
+    case noInput(String)
 
     public var errorDescription: String? {
         switch self {
@@ -116,6 +192,8 @@ public enum RecorderError: Error, LocalizedError {
             "live diarization fell more than 20 seconds behind; retry without --diarize or close competing workloads"
         case .diarizationStopped:
             "live diarization stopped before all audio was accepted"
+        case .noInput(let detail):
+            "no microphone input: \(detail)"
         }
     }
 }
