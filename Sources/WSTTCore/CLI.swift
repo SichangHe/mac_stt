@@ -48,6 +48,7 @@ public struct RecordOptions: Equatable, Sendable {
     public let inputSpeed: Double
     public let model: ModelOptions
     public let output: OutputOptions
+    public let keywords: KeywordOptions
     public var diarize: Bool { model.diarize }
     public var compute: ComputePolicy { model.compute }
 }
@@ -139,7 +140,8 @@ public enum CLIParser {
                     inputPath: parsed.inputPath,
                     inputSpeed: parsed.speed,
                     model: parsed.model,
-                    output: parsed.output
+                    output: parsed.output,
+                    keywords: parsed.keywords
                 ))
         case "profile-model":
             let parsed = try parseShared(rest, allowsDiarization: false, allowsInput: false)
@@ -158,13 +160,14 @@ public enum CLIParser {
         allowsInput: Bool
     ) throws -> (
         paths: [String], inputPath: String?, speed: Double,
-        model: ModelOptions, output: OutputOptions
+        model: ModelOptions, output: OutputOptions, keywords: KeywordOptions
     ) {
         var paths: [String] = []
         var inputPath: String?
         var speed = 1.0
         var model = ModelOptions()
         var output = OutputOptions()
+        var keywords = KeywordOptions()
         var index = 0
         while index < arguments.count {
             let argument = arguments[index]
@@ -193,6 +196,19 @@ public enum CLIParser {
                 index += 1
                 guard index < arguments.count else { throw CLIError.missingValue(argument) }
                 inputPath = arguments[index]
+            case "--no-kws" where allowsInput:
+                keywords.enabled = false
+            case "--keywords" where allowsInput:
+                index += 1
+                guard index < arguments.count else { throw CLIError.missingValue(argument) }
+                keywords.keywordsPath = arguments[index]
+            case "--kws-threshold" where allowsInput:
+                index += 1
+                guard index < arguments.count else { throw CLIError.missingValue(argument) }
+                guard let value = Float(arguments[index]), value > 0, value < 1 else {
+                    throw CLIError.invalidValue(argument, arguments[index])
+                }
+                keywords.threshold = value
             case "--no-clipboard":
                 output.copyToClipboard = false
             case "--output", "-o":
@@ -213,7 +229,7 @@ public enum CLIParser {
             }
             index += 1
         }
-        return (paths, inputPath, speed, model, output)
+        return (paths, inputPath, speed, model, output, keywords)
     }
 }
 
@@ -230,6 +246,9 @@ usage:
   wstt transcribe                    live transcript in this terminal (--diarize: per speaker):
                                         space pauses, c copies text since the last copy, a copies all, q quits
   wstt record [--input FILE] [--diarize]    one take in this terminal; Control-C finishes
+         while recording, an on-device spotter prints `kws: WORD t=SECONDS` lines on stderr for the words
+         ATTENTION, POTATO, TOMATO, TORNADO: --no-kws, --keywords FILE (default ~/.config/wstt/keywords.txt),
+         --kws-threshold 0.25. FILE lines are `▁AT T ENT ION [:boost] [#threshold] @TAG` (BPE pieces)
   wstt transcribe FILE... [--diarize]
   wstt profile-model MODEL.mlmodelc... [--compute ane|gpu|cpu|all]
   wstt doctor

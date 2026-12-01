@@ -18,7 +18,7 @@ public struct DictationResult: Sendable {
 }
 
 /// One dictation take: capture, 16 kHz conversion, streaming transcription, optional diarization.
-/// The capture consumer only copies audio, so recording is never blocked by inference.
+/// The capture consumer only copies audio (and feeds the keyword spotter, about 2% of a core), so recording is never blocked by inference.
 public final class DictationTake: @unchecked Sendable {
     private let engine: Task<any Qwen3Engine, Error>
     private let session: Qwen3Session
@@ -35,7 +35,9 @@ public final class DictationTake: @unchecked Sendable {
         language: String?,
         onPartial: (@Sendable (String) -> Void)?,
         onTail: (@Sendable (String) -> Void)? = nil,
-        onPieces: (@Sendable ([TranscriptLine]) -> Void)? = nil
+        onPieces: (@Sendable ([TranscriptLine]) -> Void)? = nil,
+        keywords: KeywordDetector? = nil,
+        onKeyword: (@Sendable (KeywordHit) -> Void)? = nil
     ) throws {
         self.engine = engine
         self.language = language
@@ -74,6 +76,7 @@ public final class DictationTake: @unchecked Sendable {
             var chunker = DiarizationChunker()
             func take(_ samples: [Float]) {
                 session.append(samples)
+                if let keywords, let onKeyword { keywords.feed(samples).forEach(onKeyword) }
                 if let worker {
                     for chunk in chunker.append(samples) { _ = worker.send(chunk) }
                 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// `transcribe` and `record` run inside `serve`, so every wstt command shares one copy of the models.
 /// Protocol on the control socket: the client sends `JOB {request json}\n`; the server answers with lines
-/// `P {"text":…}` (live partial), then one `D {result json}` or `E {"text":…}`. For `record`, the client
+/// `P {"text":…}` (live partial), `K {"word":…,"seconds":…}` (keyword heard, `record`), then one `D {result json}` or `E {"text":…}`. For `record`, the client
 /// sends one byte (or closes) to stop.
 public struct JobRequest: Codable, Sendable {
     public enum Kind: String, Codable, Sendable { case transcribe, record }
@@ -14,8 +14,11 @@ public struct JobRequest: Codable, Sendable {
     public var language: String?
     public var variant: String
     public var compute: String
+    /// `record`: keyword spotting on the microphone; `nil` is off (also what a client from before keyword spotting sends).
+    public var keywords: KeywordSettings?
 
-    public init(kind: Kind, model: ModelOptions) {
+    public init(kind: Kind, model: ModelOptions, keywords: KeywordSettings? = nil) {
+        self.keywords = keywords
         self.kind = kind
         diarize = model.diarize
         language = model.language
@@ -68,7 +71,8 @@ public enum JobClient {
         _ request: JobRequest, stop: (@Sendable () async -> Void)? = nil,
         onPartial: @escaping @Sendable (String) -> Void,
         onTail: (@Sendable (String) -> Void)? = nil,
-        onPieces: (@Sendable ([TranscriptLine]) -> Void)? = nil
+        onPieces: (@Sendable ([TranscriptLine]) -> Void)? = nil,
+        onKeyword: (@Sendable (KeywordHit) -> Void)? = nil
     ) async throws -> JobResult {
         var fd = ControlSocket.connectClient()
         if fd == nil {
@@ -100,6 +104,8 @@ public enum JobClient {
                 let body = Data(message.dropFirst(2))
                 switch message[0] {
                 case UInt8(ascii: "P"): onPartial((try? JSONDecoder().decode(JobText.self, from: body))?.text ?? "")
+                case UInt8(ascii: "K"):
+                    if let hit = try? JSONDecoder().decode(KeywordHit.self, from: body) { onKeyword?(hit) }
                 case UInt8(ascii: "T"): onTail?((try? JSONDecoder().decode(JobText.self, from: body))?.text ?? "")
                 case UInt8(ascii: "L"):
                     if let pieces = try? JSONDecoder().decode([TranscriptLine].self, from: body) { onPieces?(pieces) }

@@ -1,5 +1,9 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
+
+/// Static sherpa-onnx libraries fetched by `scripts/fetch-sherpa` (the keyword spotter's runtime).
+let sherpaLibraries = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(".sherpa/lib").path
 
 let package = Package(
     name: "wstt",
@@ -15,8 +19,28 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "CSherpaOnnx",
+            linkerSettings: [
+                .unsafeFlags(["-L\(sherpaLibraries)"]),
+                .linkedLibrary("sherpa-onnx-c-api"),
+                .linkedLibrary("sherpa-onnx-core"),
+                .linkedLibrary("sherpa-onnx-kaldifst-core"),
+                .linkedLibrary("sherpa-onnx-fstfar"),
+                .linkedLibrary("sherpa-onnx-fst"),
+                .linkedLibrary("kaldi-decoder-core"),
+                .linkedLibrary("kaldi-native-fbank-core"),
+                .linkedLibrary("kissfft-float"),
+                .linkedLibrary("ssentencepiece_core"),
+                .linkedLibrary("onnxruntime"),
+                .linkedLibrary("c++"),
+                .linkedFramework("Foundation"),
+                .linkedFramework("Accelerate"),
+            ]
+        ),
+        .target(
             name: "WSTTCore",
             dependencies: [
+                "CSherpaOnnx",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
                 .product(name: "MLX", package: "mlx-swift"),

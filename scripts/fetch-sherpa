@@ -1,0 +1,19 @@
+#!/bin/sh
+# Downloads sherpa-onnx's static macOS libraries (the keyword spotter's runtime) into .sherpa/lib, checksum-verified.
+# The matching header is vendored in Sources/CSherpaOnnx/include; change both together.
+# usage: scripts/fetch-sherpa
+set -eu
+version=1.12.20
+sha256=d9230bfa24915ed05d8eef99000d7c03b9e49d2fbbe29a06c6881642262ec2b6
+name=sherpa-onnx-v$version-osx-universal2-static-no-tts
+root=$(cd "$(dirname "$0")/.." && pwd)
+[ "$(cat "$root/.sherpa/version" 2>/dev/null)" = "$version" ] && exit 0
+work=$(mktemp -d "${TMPDIR:-/tmp}/wstt-sherpa.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+curl -fSL --retry 3 -o "$work/$name.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$version/$name.tar.bz2"
+echo "$sha256  $work/$name.tar.bz2" | shasum -a 256 -c -
+tar -xjf "$work/$name.tar.bz2" -C "$work" --include "$name/lib/*.a"
+rm -rf "$root/.sherpa"
+mkdir -p "$root/.sherpa"
+mv "$work/$name/lib" "$root/.sherpa/lib"
+echo "$version" > "$root/.sherpa/version"

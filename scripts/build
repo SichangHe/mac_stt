@@ -5,6 +5,7 @@
 set -eu
 dist=$1
 mkdir -p "$dist"
+"$(dirname "$0")/fetch-sherpa"
 xcodebuild -downloadComponent MetalToolchain >/dev/null 2>&1 || true
 # MLX compiles some kernels at run time. macOS 14 only has Metal 3.1, which lacks metal::remove_addrspace_t,
 # so rewrite that use into a form 3.1 accepts (decltype of a prvalue carries no address space).

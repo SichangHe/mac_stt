@@ -110,6 +110,25 @@ public actor DictationService {
         return task
     }
 
+    /// The keyword spotter for one take, or `nil` when off or the model is not installed yet; then it downloads in the
+    /// background for the next take, so a first recording never waits for it and never fails because of it.
+    private func keywordDetector(_ settings: KeywordSettings?) -> KeywordDetector? {
+        guard let settings else { return nil }
+        guard let model = KeywordAssets.cached() else {
+            Self.log("keyword model not installed; downloading it for the next take")
+            Task.detached {
+                do { _ = try await KeywordAssets.ensure() } catch { Self.log("keyword model download failed: \(error.localizedDescription)") }
+            }
+            return nil
+        }
+        do {
+            return try KeywordDetector(model: model, settings: settings)
+        } catch {
+            Self.log("keyword spotting off for this take: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     private func jobStarted() { jobs += 1; lastActivity = Date() }
     private func jobEnded() { jobs -= 1; lastActivity = Date() }
 
@@ -157,12 +176,14 @@ public actor DictationService {
                 try await MicrophonePermission.require()
                 input = .microphone
             }
-            // P: whole partial text; T: unfinished segment; L: finished segments labeled so far.
+            // P: whole partial text; T: unfinished segment; L: finished segments labeled so far; K: keyword heard.
             let take = try DictationTake(
                 input: input, engine: engine, diarizer: diarizer, language: request.language,
                 onPartial: { connection.send("P", JobText(text: $0)) },
                 onTail: { connection.send("T", JobText(text: $0)) },
-                onPieces: { connection.send("L", $0) })
+                onPieces: { connection.send("L", $0) },
+                keywords: keywordDetector(request.keywords),
+                onKeyword: { connection.send("K", $0) })
             // Stop when the client sends a byte or disconnects, or when a file input ends.
             let (signal, trigger) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
             Thread.detachNewThread {

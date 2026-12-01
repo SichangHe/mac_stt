@@ -31,6 +31,7 @@ struct WSTTMain {
             for variant in Qwen3Variant.allCases {
                 print("model qwen3-asr-\(variant.rawValue): \(Qwen3Assets.isComplete(variant) ? "installed" : "not installed (run `wstt setup`)")")
             }
+            print("keyword model: \(KeywordAssets.isInstalled ? "installed" : "not installed (run `wstt setup`)")")
             print("control socket: \(ControlSocket.path)")
             print("default policy: \(ComputePolicy.ane.explanation)")
             print("configuration claim: ANE eligible, not observed")
@@ -41,6 +42,7 @@ struct WSTTMain {
             let diarizer = Qwen3Runtime.diarizerTask(compute: options.compute)
             let loaded = try await engine.value
             _ = try await diarizer.value
+            _ = try await KeywordAssets.ensure()
             let load = Date().timeIntervalSince(started)
             let warm = Date()
             _ = try await loaded.transcribe([Float](repeating: 0, count: 16_000))
@@ -74,7 +76,7 @@ struct WSTTMain {
                 : zip(options.paths, result.files).map { "== \($0) ==\n\($1.rendered)" }.joined(separator: "\n\n")
             try ResultWriter.write(TranscriptDocument(text: text), options: options.output)
         case .record(let options):
-            var request = JobRequest(kind: .record, model: options.model)
+            var request = JobRequest(kind: .record, model: options.model, keywords: try options.keywords.resolve())
             request.input = options.inputPath.map { absolute($0) }
             request.speed = options.inputSpeed
             let interrupt = InterruptWaiter()
@@ -82,7 +84,11 @@ struct WSTTMain {
                 Data((options.inputPath == nil ? "recording; press Control-C to finish\n" : "streaming input\n").utf8))
             let result = try await JobClient.run(
                 request, stop: { await interrupt.wait() },
-                onPartial: { text in FileHandle.standardError.write(Data("\r\u{001B}[2K\(text)".utf8)) })
+                onPartial: { text in FileHandle.standardError.write(Data("\r\u{001B}[2K\(text)".utf8)) },
+                // 🧑 "emitting keyword events on the stream nvim_zulip reads": the newline ends the partial in progress; the next partial starts with its own `\r ESC[2K`.
+                onKeyword: { hit in
+                    FileHandle.standardError.write(Data("\nkws: \(hit.word) t=\(String(format: "%.3f", hit.seconds))\n".utf8))
+                })
             FileHandle.standardError.write(
                 Data(
                     String(
