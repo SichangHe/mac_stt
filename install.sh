@@ -45,9 +45,10 @@ mkdir -p "$prefix/bin"
 [ -x "$prefix/bin/mac-stt" ] && "$prefix/bin/mac-stt" quit >/dev/null 2>&1 || true
 install -m 755 "$work/wstt" "$prefix/bin/wstt"
 # Old name, kept working: MLX finds `mlx.metallib` next to the binary, and the symlink sits in the same directory.
-ln -sf wstt "$prefix/bin/mac-stt"
+# The old name is no longer provided; remove the symlink earlier installers made.
+[ -L "$prefix/bin/mac-stt" ] && rm "$prefix/bin/mac-stt"
 install -m 644 "$work/mlx.metallib" "$prefix/bin/mlx.metallib"
-echo "installed $prefix/bin/wstt (and the old name mac-stt as a symlink)"
+echo "installed $prefix/bin/wstt"
 
 if [ "${WSTT_SKIP_SETUP:-}" != 1 ]; then
     WSTT_BACKEND=$engine "$prefix/bin/wstt" setup

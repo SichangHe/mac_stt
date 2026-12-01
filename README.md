@@ -1,7 +1,7 @@
 # wstt
 (authored by agents unless marked 🧑)
 
-Works STT: command `wstt`, config and runtime files in `~/.config/wstt/` (control socket, `serve.log`). Companion: [Works TTS](https://github.com/SichangHe/works-tts) (`wtts`). Formerly `mac-stt`: the installer keeps `mac-stt` as a symlink to `wstt`, moves the old `~/Library/Application Support/mac-stt` directory to `~/.config/wstt` on first run, and still reads `MAC_STT_*` environment variables when the `WSTT_*` one is unset. macOS asks for microphone access again after the rename (new app identity `io.github.sichanghe.wstt`).
+Works STT: command `wstt`, config and runtime files in `~/.config/wstt/` (control socket, `serve.log`). Companion: [Works TTS](https://github.com/SichangHe/works-tts) (`wtts`). Formerly `mac-stt` (that command name is no longer installed): `wstt` moves the old `~/Library/Application Support/mac-stt` directory to `~/.config/wstt` on first run, and still reads `MAC_STT_*` environment variables when the `WSTT_*` one is unset. macOS asks for microphone access again after the rename (new app identity `io.github.sichanghe.wstt`).
 
 On-device speech-to-text for Apple Silicon. Bind one command to a key: press once to record, press again to get the text on your clipboard.
 
