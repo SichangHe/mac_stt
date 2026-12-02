@@ -14,13 +14,14 @@ final class MicrophoneHub: @unchecked Sendable {
     private var capture: MicrophoneCapture?
     private var subscribers: [UUID: BoundedAsyncStream<[Float]>] = [:]
 
-    func subscribe() throws -> (id: UUID, samples: AsyncThrowingStream<[Float], Error>) {
+    /// A take joining a running capture gets that capture's echo-cancellation setting.
+    func subscribe(echoCancellation: Bool) throws -> (id: UUID, samples: AsyncThrowingStream<[Float], Error>) {
         lock.lock()
         defer { lock.unlock() }
         let id = UUID()
         let queue = BoundedAsyncStream<[Float]>(capacity: Self.queuedChunks, overflowError: RecorderError.captureOverrun)
         if capture == nil {
-            let fresh = MicrophoneCapture()
+            let fresh = MicrophoneCapture(echoCancellation: echoCancellation)
             let buffers = try fresh.start()
             capture = fresh
             Task.detached(priority: .userInitiated) { [self] in

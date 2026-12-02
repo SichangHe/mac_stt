@@ -76,7 +76,7 @@ public actor DictationService {
             input = .file(path: fake, speed: speed)
         } else {
             try await MicrophonePermission.require()
-            input = .microphone
+            input = .microphone(echoCancellation: false)
         }
         take = try DictationTake(
             input: input, engine: engine, diarizer: diarizer, language: options.model.language,
@@ -174,7 +174,7 @@ public actor DictationService {
                 input = .file(path: path, speed: request.speed)
             } else {
                 try await MicrophonePermission.require()
-                input = .microphone
+                input = .microphone(echoCancellation: true)
             }
             // P: whole partial text; T: unfinished segment; L: finished segments labeled so far; K: keyword heard.
             let take = try DictationTake(

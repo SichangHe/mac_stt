@@ -38,7 +38,7 @@ Common options: `--diarize` (speaker labels; off by default), `--no-clipboard`, 
 ## how it works
 
 - Model: Qwen3-ASR 1.7B (Alibaba Qwen team, Apache-2.0), in a Core ML conversion by Raymond Chin pinned by commit. See [docs/model-choice.md](docs/model-choice.md) for the leaderboard evidence and the risks of that choice.
-- Echo cancellation: the microphone uses Apple's voice-processing I/O, which subtracts what the Mac is playing (e.g. text-to-speech). Set `WSTT_NO_AEC=1` in the environment of `wstt serve`/`record` to turn it off. Not exercised by CI (no speakers); the fake-microphone file input bypasses it.
+- Echo cancellation: `wstt record` (what hands-free control uses) captures through Apple's voice-processing I/O, which subtracts what the Mac is playing (e.g. text-to-speech). Hotkey takes (`toggle`/`start`) skip it: turning it on takes about 2 s on a MacBook Pro, so they start in under 0.2 s instead. A hotkey take started while `record` runs shares its capture, echo cancellation included. Set `WSTT_NO_AEC=1` in the environment of `wstt serve`/`record` to turn it off. Not exercised by CI (no speakers); the fake-microphone file input bypasses it.
 - Capture never waits for inference. The capture callback copies buffers into a bounded queue; one consumer resamples to 16 kHz and appends to a session. Overflow fails loudly instead of dropping audio.
 - Streaming: the session cuts audio into segments at a pause (after 8 s) or at the quietest point before 30 s, and transcribes each segment in the background while you keep talking. When you stop, only the last segment remains, so the wait after you stop does not grow with total speech length.
 - Partial text appears about every 1.5 s from the current unfinished segment.

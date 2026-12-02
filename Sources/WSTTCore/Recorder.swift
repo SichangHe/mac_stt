@@ -14,12 +14,14 @@ public final class MicrophoneCapture: @unchecked Sendable {
     private let lock = NSLock()
     private var observer: NSObjectProtocol?
     /// Off after voice processing failed once on this device setup (it does not work with every Bluetooth headset).
-    private var useVoiceProcessing = MicrophoneCapture.echoCancellation
+    private var useVoiceProcessing: Bool
 
-    /// `WSTT_NO_AEC=1` turns echo cancellation off.
-    public static var echoCancellation: Bool { ProcessInfo.processInfo.environment["WSTT_NO_AEC"] == nil }
+    /// `WSTT_NO_AEC=1` turns echo cancellation off even where it is asked for.
+    public static var echoCancellationAllowed: Bool { ProcessInfo.processInfo.environment["WSTT_NO_AEC"] == nil }
 
-    public init() {}
+    public init(echoCancellation: Bool) {
+        useVoiceProcessing = echoCancellation && Self.echoCancellationAllowed
+    }
 
     static func log(_ message: String) {
         FileHandle.standardError.write(Data("[\(ISO8601DateFormatter().string(from: Date()))] microphone: \(message)\n".utf8))

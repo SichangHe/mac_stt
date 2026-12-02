@@ -4,7 +4,10 @@ import FluidAudio
 import Foundation
 
 public enum AudioInput: Sendable {
-    case microphone
+    /// `echoCancellation`: Apple's voice processing, which subtracts what the Mac plays. Turning it on costs about
+    /// 2 s per start (measured on a MacBook Pro, Dec 2026), so only the long-running `record` used by hands-free
+    /// control asks for it; hotkey takes start in well under 0.2 s without it.
+    case microphone(echoCancellation: Bool)
     case file(path: String, speed: Double)
 }
 
@@ -50,8 +53,8 @@ public final class DictationTake: @unchecked Sendable {
         var micSamples: AsyncThrowingStream<[Float], Error>?
         var fileBuffers: AsyncThrowingStream<AVAudioPCMBuffer, Error>?
         switch input {
-        case .microphone:
-            let subscription = try MicrophoneHub.shared.subscribe()
+        case .microphone(let echoCancellation):
+            let subscription = try MicrophoneHub.shared.subscribe(echoCancellation: echoCancellation)
             microphone = subscription.id
             micSamples = subscription.samples
         case .file(let path, let speed):
