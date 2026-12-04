@@ -88,6 +88,12 @@ struct WSTTMain {
                 // 🧑 "emitting keyword events on the stream nvim_zulip reads": the newline ends the partial in progress; the next partial starts with its own `\r ESC[2K`.
                 onKeyword: { hit in
                     FileHandle.standardError.write(Data("\nkws: \(hit.word) t=\(String(format: "%.3f", hit.seconds))\n".utf8))
+                },
+                // A committed segment never changes again: `seg: INDEX START_SECONDS TEXT` (one line). The partials stay the whole take, so older readers are not affected.
+                // A client that tracks what it consumed by segment index and word offset needs no phrase search over the partial.
+                onSegment: { index, start, text in
+                    let line = text.replacingOccurrences(of: "\n", with: " ")
+                    FileHandle.standardError.write(Data("\nseg: \(index) \(String(format: "%.3f", start)) \(line)\n".utf8))
                 })
             FileHandle.standardError.write(
                 Data(

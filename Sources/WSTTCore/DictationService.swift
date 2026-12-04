@@ -176,14 +176,15 @@ public actor DictationService {
                 try await MicrophonePermission.require()
                 input = .microphone(echoCancellation: true)
             }
-            // P: whole partial text; T: unfinished segment; L: finished segments labeled so far; K: keyword heard.
+            // P: whole partial text; T: unfinished segment; L: finished segments labeled so far; K: keyword heard; S: a segment committed (final, with its index).
             let take = try DictationTake(
                 input: input, engine: engine, diarizer: diarizer, language: request.language,
                 onPartial: { connection.send("P", JobText(text: $0)) },
                 onTail: { connection.send("T", JobText(text: $0)) },
                 onPieces: { connection.send("L", $0) },
                 keywords: keywordDetector(request.keywords),
-                onKeyword: { connection.send("K", $0) })
+                onKeyword: { connection.send("K", $0) },
+                onCommit: { connection.send("S", SegmentEvent(index: $0.index, start: $0.startSeconds, text: $0.text)) })
             // Stop when the client sends a byte or disconnects, or when a file input ends.
             let (signal, trigger) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
             Thread.detachNewThread {

@@ -4,6 +4,8 @@ public struct SpeechSegment: Sendable, Equatable {
     public let startSample: Int
     public let endSample: Int
     public let text: String
+    /// The segment's place in the take (0, 1, 2, ...): stable once the segment is committed, so a client can track what it consumed by position.
+    public var index: Int = 0
     public var startSeconds: Double { Double(startSample) / 16_000 }
     public var endSeconds: Double { Double(endSample) / 16_000 }
 }
@@ -154,7 +156,7 @@ public final class Qwen3Session: @unchecked Sendable {
             Task.detached(priority: .userInitiated) { [weak self] in
                 let text = try await engine.value.transcribe(audio, language: language)
                 self?.recordFinished(index, text)
-                let segment = SpeechSegment(startSample: start, endSample: start + audio.count, text: text)
+                let segment = SpeechSegment(startSample: start, endSample: start + audio.count, text: text, index: index)
                 onSegment?(segment)
                 return segment
             })

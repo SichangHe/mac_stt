@@ -44,6 +44,13 @@ public struct JobResult: Codable, Sendable {
 
 struct JobText: Codable { let text: String }
 
+/// A committed segment of a `record` take: it can no longer change (`S` messages).
+struct SegmentEvent: Codable {
+    let index: Int
+    let start: Double
+    let text: String
+}
+
 /// Serializes writes to one client connection.
 final class JobConnection: @unchecked Sendable {
     let fd: Int32
@@ -72,7 +79,8 @@ public enum JobClient {
         onPartial: @escaping @Sendable (String) -> Void,
         onTail: (@Sendable (String) -> Void)? = nil,
         onPieces: (@Sendable ([TranscriptLine]) -> Void)? = nil,
-        onKeyword: (@Sendable (KeywordHit) -> Void)? = nil
+        onKeyword: (@Sendable (KeywordHit) -> Void)? = nil,
+        onSegment: (@Sendable (Int, Double, String) -> Void)? = nil
     ) async throws -> JobResult {
         var fd = ControlSocket.connectClient()
         if fd == nil {
@@ -106,6 +114,8 @@ public enum JobClient {
                 case UInt8(ascii: "P"): onPartial((try? JSONDecoder().decode(JobText.self, from: body))?.text ?? "")
                 case UInt8(ascii: "K"):
                     if let hit = try? JSONDecoder().decode(KeywordHit.self, from: body) { onKeyword?(hit) }
+                case UInt8(ascii: "S"):
+                    if let segment = try? JSONDecoder().decode(SegmentEvent.self, from: body) { onSegment?(segment.index, segment.start, segment.text) }
                 case UInt8(ascii: "T"): onTail?((try? JSONDecoder().decode(JobText.self, from: body))?.text ?? "")
                 case UInt8(ascii: "L"):
                     if let pieces = try? JSONDecoder().decode([TranscriptLine].self, from: body) { onPieces?(pieces) }
