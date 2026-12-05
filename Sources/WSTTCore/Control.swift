@@ -24,8 +24,17 @@ public enum ControlSocket {
             setenv("WSTT_" + name.dropFirst("MAC_STT_".count), value, 0)
         }
     }
-    public static var path: String { directory.appendingPathComponent("control.sock").path }
-    public static var logPath: String { directory.appendingPathComponent("serve.log").path }
+    /// `$WSTT_SOCKET` when set: a second, independent server (e.g. one for a background service, so it never shares
+    /// a server with the live microphone stream). Clients and the server they start read the same variable.
+    static var customPath: String? { ProcessInfo.processInfo.environment["WSTT_SOCKET"].flatMap { $0.isEmpty ? nil : $0 } }
+    public static var path: String { customPath ?? directory.appendingPathComponent("control.sock").path }
+    /// Next to a custom socket (`X.sock` logs to `X.log`), so two servers never share a log.
+    public static var logPath: String {
+        guard let custom = customPath else { return directory.appendingPathComponent("serve.log").path }
+        return (custom.hasSuffix(".sock") ? String(custom.dropLast(5)) : custom) + ".log"
+    }
+    /// Directory that holds the socket and the log.
+    static var socketDirectory: URL { URL(fileURLWithPath: path).deletingLastPathComponent() }
 
     static func address() -> sockaddr_un {
         var address = sockaddr_un()
@@ -106,7 +115,7 @@ public enum ControlClient {
     /// launched `toggle` (Karabiner, a hotkey app), which has no microphone permission and cannot be
     /// added in System Settings; disclaimed, macOS asks once for wstt itself.
     private static func launchServer(arguments: [String] = []) throws {
-        try FileManager.default.createDirectory(at: ControlSocket.directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: ControlSocket.socketDirectory, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: ControlSocket.logPath, contents: nil)
         let executable = Bundle.main.executablePath ?? CommandLine.arguments[0]
         var actions: posix_spawn_file_actions_t?
@@ -153,7 +162,7 @@ public final class ControlServer: @unchecked Sendable {
     }
 
     public func start() throws {
-        try FileManager.default.createDirectory(at: ControlSocket.directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: ControlSocket.socketDirectory, withIntermediateDirectories: true)
         if let existing = ControlSocket.connectClient() {
             close(existing)
             throw ControlError.serverFailed("wstt serve is already running")

@@ -33,6 +33,8 @@ Live transcript: `wstt transcribe` with no files shows the microphone's transcri
 
 One copy of the models: `toggle`, `record`, and `transcribe` all run inside the one background `wstt serve`, which starts on demand. A command asking for a different `--model` or `--compute` than the running server fails with a message; `wstt quit` first.
 
+Second server: set `WSTT_SOCKET=/path/x.sock` for both the server and its clients to run an independent `wstt serve` on that socket (log `/path/x.log`), e.g. for a background service that must never share a server with your live `wstt record`. Unset, the default `~/.config/wstt/control.sock` is used.
+
 Common options: `--diarize` (speaker labels; off by default), `--no-clipboard`, `-o FILE`, `--language en` (default: detect), `--model 1.7b|0.6b`.
 
 ## how it works
