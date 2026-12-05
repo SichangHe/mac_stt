@@ -11,17 +11,23 @@ public struct SpeechSegment: Sendable, Equatable {
 }
 
 /// Streaming front end. `append` never waits on inference: it only copies samples and starts
-/// background work. Audio is committed as a segment at a pause (after 8 s) or by 30 s, so the
+/// background work. Audio is committed as a segment at a pause (after 8 s) or by 30 s (12 s when live), so the
 /// work left when recording stops is bounded by one segment regardless of total length.
+/// Live takes never fall behind real time: a segment or partial that waited in the engine's queue longer than
+/// `liveLagBudget` is dropped (its text is empty), so after a backlog (e.g. music decoding slowly) the newest audio
+/// is transcribed next. Without this, the queue grew without bound and the stream went deaf until `wstt quit`.
 public final class Qwen3Session: @unchecked Sendable {
     private static let rate = 16_000
-    private static let maxSegment = 30 * rate
+    private let maxSegment: Int
     private static let pauseMinimum = 8 * rate
+    /// How long live work may wait in the engine queue before it is dropped.
+    static let liveLagBudget: TimeInterval = 4
     private static let partialInterval: TimeInterval = 1.5
 
     private let engine: Task<any Qwen3Engine, Error>
     private let language: String?
     private let keepAudio: Bool
+    private let live: Bool
     private let onPartial: (@Sendable (String) -> Void)?
     private let onTail: (@Sendable (String) -> Void)?
     private let onSegment: (@Sendable (SpeechSegment) -> Void)?
@@ -38,7 +44,7 @@ public final class Qwen3Session: @unchecked Sendable {
     private var total = 0
 
     public init(
-        engine: Task<any Qwen3Engine, Error>, language: String?, keepAudio: Bool,
+        engine: Task<any Qwen3Engine, Error>, language: String?, keepAudio: Bool, live: Bool = false,
         onPartial: (@Sendable (String) -> Void)? = nil,
         onTail: (@Sendable (String) -> Void)? = nil,
         onSegment: (@Sendable (SpeechSegment) -> Void)? = nil
@@ -46,6 +52,8 @@ public final class Qwen3Session: @unchecked Sendable {
         self.engine = engine
         self.language = language
         self.keepAudio = keepAudio
+        self.live = live
+        self.maxSegment = (live ? 12 : 30) * Self.rate
         self.onPartial = onPartial
         self.onTail = onTail
         self.onSegment = onSegment
@@ -87,7 +95,7 @@ public final class Qwen3Session: @unchecked Sendable {
         defer { lock.unlock() }
         partialTask?.cancel()
         partialTask = nil
-        if pending.count >= Self.rate / 4 { commit(upTo: pending.count) }
+        if pending.count >= Self.rate / 4 { commit(upTo: pending.count, final: true) }
         return tasks
     }
 
@@ -117,13 +125,13 @@ public final class Qwen3Session: @unchecked Sendable {
     }
 
     private func nextCut() -> Int? {
-        if pending.count >= Self.maxSegment {
+        if pending.count >= maxSegment {
             // Quietest 50 ms frame in the last 8 s of a 30 s window.
             let frame = Self.rate / 20
             var best = Float.infinity
-            var cut = Self.maxSegment
-            var start = Self.maxSegment - 8 * Self.rate
-            while start + frame <= Self.maxSegment {
+            var cut = maxSegment
+            var start = maxSegment - 8 * Self.rate
+            while start + frame <= maxSegment {
                 let value = Self.rms(pending[start..<(start + frame)])
                 if value < best {
                     best = value
@@ -141,7 +149,7 @@ public final class Qwen3Session: @unchecked Sendable {
         return nil
     }
 
-    private func commit(upTo cut: Int) {
+    private func commit(upTo cut: Int, final: Bool = false) {
         let audio = Array(pending[0..<cut])
         pending.removeFirst(cut)
         let start = pendingStart
@@ -152,9 +160,14 @@ public final class Qwen3Session: @unchecked Sendable {
         let engine = self.engine
         let language = self.language
         let onSegment = self.onSegment
+        let deadline = live && !final ? Date().addingTimeInterval(Self.liveLagBudget) : nil   // the take's last segment is the newest audio: always kept
         tasks.append(
             Task.detached(priority: .userInitiated) { [weak self] in
-                let text = try await engine.value.transcribe(audio, language: language)
+                let decoded = try await engine.value.transcribe(audio, language: language, unlessStaleAt: deadline)
+                if decoded == nil {
+                    FileHandle.standardError.write(Data(String(format: "live: dropped a %.1f s segment that waited over %.0f s for the engine\n", Double(audio.count) / 16_000, Self.liveLagBudget).utf8))
+                }
+                let text = decoded ?? ""
                 self?.recordFinished(index, text)
                 let segment = SpeechSegment(startSample: start, endSample: start + audio.count, text: text, index: index)
                 onSegment?(segment)
@@ -177,7 +190,9 @@ public final class Qwen3Session: @unchecked Sendable {
         let callback = onPartial
         let tailCallback = onTail
         partialTask = Task.detached(priority: .utility) { [weak self] in
-            if let text = try? await engine.value.transcribe(snapshot, language: language), !Task.isCancelled {
+            let deadline = Date().addingTimeInterval(Self.partialInterval)   // a partial that waited longer is stale
+            if !Task.isCancelled, let text = try? await engine.value.transcribe(snapshot, language: language, unlessStaleAt: deadline),
+                !Task.isCancelled {
                 callback?((done + [text]).joined(separator: " "))
                 tailCallback?(text)
             }

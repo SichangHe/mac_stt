@@ -29,6 +29,11 @@ public actor MLXEngine: Qwen3Engine {
         FileHandle.standardError.write(Data("mlx device: \(Device.defaultDevice())\n".utf8))
     }
 
+    public func transcribe(_ samples: [Float], language: String?, unlessStaleAt deadline: Date?) throws -> String? {
+        if let deadline, Date() > deadline { return nil }
+        return try transcribe(samples, language: language)
+    }
+
     /// Transcribes 16 kHz mono audio of up to about 30 seconds.
     public func transcribe(_ samples: [Float], language: String?) throws -> String {
         guard samples.count >= 3_200 else { return "" }

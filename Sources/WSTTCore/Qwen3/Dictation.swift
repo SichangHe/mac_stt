@@ -53,7 +53,7 @@ public final class DictationTake: @unchecked Sendable {
             onSegment = { segment in labelled?(segment); commit(segment) }
         }
         session = Qwen3Session(
-            engine: engine, language: language, keepAudio: diarizer != nil, onPartial: onPartial,
+            engine: engine, language: language, keepAudio: diarizer != nil, live: true, onPartial: onPartial,
             onTail: onTail, onSegment: onSegment)
         var micSamples: AsyncThrowingStream<[Float], Error>?
         var fileBuffers: AsyncThrowingStream<AVAudioPCMBuffer, Error>?

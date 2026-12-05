@@ -3,6 +3,9 @@ import Foundation
 /// Transcribes 16 kHz mono audio with Qwen3-ASR.
 public protocol Qwen3Engine: Sendable {
     func transcribe(_ samples: [Float], language: String?) async throws -> String
+    /// Like `transcribe`, but returns nil without decoding when the engine reaches this job after `deadline`:
+    /// the check runs on the engine's own queue, so work that waited too long behind other jobs is dropped.
+    func transcribe(_ samples: [Float], language: String?, unlessStaleAt deadline: Date?) async throws -> String?
 }
 
 extension Qwen3Engine {

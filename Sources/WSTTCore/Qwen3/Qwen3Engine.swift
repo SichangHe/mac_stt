@@ -96,6 +96,11 @@ public actor CoreMLEngine: Qwen3Engine {
         invFrequency = (0..<64).map { pow(1_000_000.0, -Double($0) / 64.0) }
     }
 
+    public func transcribe(_ samples: [Float], language: String?, unlessStaleAt deadline: Date?) throws -> String? {
+        if let deadline, Date() > deadline { return nil }
+        return try transcribe(samples, language: language)
+    }
+
     /// Transcribes up to about 30 seconds of 16 kHz mono audio.
     public func transcribe(_ samples: [Float], language: String? = nil) throws -> String {
         let clock = ContinuousClock()
